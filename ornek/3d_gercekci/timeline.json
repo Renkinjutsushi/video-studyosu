@@ -1,0 +1,96 @@
+{
+ "fps": 30,
+ "lang": "tr",
+ "shots": [
+  [
+   0.0,
+   3.0,
+   "WIDE",
+   "nadide",
+   "Pırıl, loş, huzurlu bir ışık lütfen.",
+   0.2,
+   2.6
+  ],
+  [
+   3.0,
+   5.6,
+   "CU_PIRIL",
+   "piril",
+   "Loş mu? Hemen. Disko modu!",
+   3.2,
+   5.2
+  ],
+  [
+   5.6,
+   8.2,
+   "TWO_CP",
+   "can",
+   "Dur! Ben ödev yapıyorum!",
+   5.8,
+   7.6
+  ],
+  [
+   8.2,
+   11.0,
+   "CU_NADIDE",
+   "nadide",
+   "Pırıl, bu loş değil. Ben huzur istedim.",
+   8.4,
+   10.8
+  ],
+  [
+   11.0,
+   13.8,
+   "CU_PIRIL",
+   "piril",
+   "Anlaşıldı. Daha az ışık. Karanlık.",
+   11.2,
+   13.6
+  ],
+  [
+   13.8,
+   16.4,
+   "CU_CAN",
+   "can",
+   "Hiçbir şey göremiyorum!",
+   14.0,
+   15.8
+  ],
+  [
+   16.4,
+   19.0,
+   "ECU_PIRIL",
+   "piril",
+   "Çözüm var. Fener modu açılıyor.",
+   16.6,
+   18.2
+  ],
+  [
+   19.0,
+   22.0,
+   "TWO_NP",
+   "nadide",
+   "Pırıl. Abajuru ben yakarım.",
+   19.2,
+   21.4
+  ],
+  [
+   22.0,
+   25.0,
+   "CU_PIRIL",
+   "piril",
+   "Loş mu istemiştiniz? Söyleseydiniz!",
+   22.4,
+   24.8
+  ],
+  [
+   25.0,
+   28.2,
+   "WIDE_END",
+   null,
+   null,
+   0,
+   0
+  ]
+ ]
+}

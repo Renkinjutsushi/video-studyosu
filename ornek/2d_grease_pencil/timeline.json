@@ -1,0 +1,96 @@
+{
+ "fps": 30,
+ "lang": "tr",
+ "shots": [
+  [
+   0.0,
+   3.2,
+   "WIDE",
+   "can",
+   "Babaanne, ödevim için seni çiziyorum.",
+   0.2,
+   3.0
+  ],
+  [
+   3.2,
+   5.8,
+   "CU_NADIDE",
+   "nadide",
+   "Güzel çiz yavrum. Gözlüğü unutma.",
+   3.4,
+   5.6
+  ],
+  [
+   5.8,
+   8.8,
+   "CU_PIRIL",
+   "piril",
+   "Yardım edeyim. Önce büyük bir daire.",
+   6.0,
+   8.6
+  ],
+  [
+   8.8,
+   11.2,
+   "CU_CAN",
+   "can",
+   "Tamam. Sonra ne? Çabuk söyle!",
+   9.0,
+   11.0
+  ],
+  [
+   11.2,
+   14.2,
+   "CU_PIRIL",
+   "piril",
+   "Üstüne küçük daire. İki nokta. Çizgi.",
+   11.4,
+   14.1
+  ],
+  [
+   14.2,
+   16.6,
+   "INSERT",
+   "can",
+   "Bitti! Babaanne, işte portren!",
+   14.4,
+   16.4
+  ],
+  [
+   16.6,
+   19.2,
+   "TWO_NP",
+   "nadide",
+   "Bu ben miyim? Dolmaya benziyor!",
+   16.8,
+   19.0
+  ],
+  [
+   19.2,
+   22.0,
+   "CU_CAN",
+   "can",
+   "Pırıl söyledi! Ben sadece uyguladım.",
+   19.3,
+   21.9
+  ],
+  [
+   22.0,
+   25.4,
+   "CU_PIRIL",
+   "piril",
+   "Başlık hazır. Dolma Gibi Babaanne.",
+   22.6,
+   25.1
+  ],
+  [
+   25.4,
+   28.2,
+   "WIDE_END",
+   null,
+   null,
+   0,
+   0
+  ]
+ ]
+}

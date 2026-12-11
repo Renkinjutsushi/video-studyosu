@@ -1,0 +1,152 @@
+# Kurulum, ortam denetimi ve lisanslar
+
+Ölçüm ortamı: Ubuntu 24.04 (glibc 2.39), x86_64, 4 çekirdek, 16 GB RAM, GPU yok. Sürümler, boyutlar ve lisanslar bu makinede kurulu paketlerden ve model önbelleğinden okundu. "Doğrulanmadı" yazan maddeler denenmedi. Yollar proje köküne göredir; `~` = ev klasörü.
+
+## 1. Gereksinimler
+| Gerek | Koşul / ölçülen |
+|---|---|
+| İşletim sistemi | Linux x86_64, glibc ≥ 2.28 (`bpy` ve `torch` tekerlekleri `manylinux_2_28_x86_64`). macOS, Windows, ARM: doğrulanmadı |
+| Python | 3.12 (ses ortamı; coqui-tts 0.28.0 3.10–3.14 kabul eder) **ve** 3.11 (Blender ortamı; `bpy` 5.0.1 yalnız 3.11 ile kurulur) |
+| Ortam aracı | `uv` (0.11.32) ya da `python3.X -m venv` + pip (ikincisi doğrulanmadı) |
+| ffmpeg + ffprobe | 6.1.1 ile ölçüldü; `libx264`, `aac` ve `ass` filtresi (libass) şart |
+| Yazı tipi | fontconfig + altyazı stilinin istediği `Inter`. Yoksa libass başka yazı tipine düşer (görünüm değişir; doğrulanmadı) |
+| numpy'li Python | `dub.py`, `bosluk_kisalt.py`, `ses_agiz_korelasyon.py`, `titreme_olc.py` numpy ister: hep ses ortamının Python'u ile çalıştır (`../tts-env/bin/python araclar/<araç>.py …`; denendi). `-I` yalnız `xtts_secmeli.py` ve `asr_kontrol.py` komutlarında yazılır |
+| RAM | 16 GB'ta ölçüldü; Cycles render süreci ≈1,1 GB. XTTS belleği ölçülmedi; 8 GB altı doğrulanmadı |
+| GPU | Şart değil: XTTS CPU'da çalıştı (`torch.cuda.is_available()` = False), Cycles CPU + OIDN, Workbench yazılım GL (llvmpipe) |
+
+Disk (`du` ölçümü):
+
+| Kalem | Boyut |
+|---|---|
+| `tts-env` | 6,2 GB (≈4 GB'ı PyPI `torch` tekerleğinin getirdiği CUDA kitaplıkları: `nvidia` 3,0 + `triton` 1,0; CPU'da kullanılmaz) |
+| `bpy-env` | 0,9 GB |
+| XTTS-v2 modeli | 1,9 GB |
+| Whisper small / medium | 0,5 GB / 1,5 GB |
+| Bölüm başına | kareler 0,1–0,3 GB (988 JPEG ≈ 93 MB), mp4 ≈ 5 MB |
+
+Toplam ≈ 11 GB; **en az 15 GB boş yer** iste. `uv` önbelleği (`~/.cache/uv`, ≈7 GB) ortamlarla aynı dosya sistemindeyse sabit bağlıdır, ek yer tutmaz (ölçüm: önbellek + iki ortam birlikte ≈7,3 GB). İndirme boyutları ölçülmedi.
+
+## 2. Kurulum
+Ortamlar proje kökünün YANINA kurulur (`../tts-env`, `../bpy-env`) ya da kullanıcının verdiği yola; depo içine kurma. Önce 3. bölümdeki denetimi çalıştır, yalnız EKSİK çıkanı kur. Kurulum ve indirme uzun sürer: başlamadan önce tek cümleyle haber ver, çıktıyı log dosyasına yönlendir.
+
+```bash
+# Ses ortamı (Python 3.12) — hepsi PyPI'dan
+uv venv -p 3.12 ../tts-env
+uv pip install -p ../tts-env "coqui-tts[codec]==0.28.0" "torch==2.15.0" "torchaudio==2.11.1" "six==1.17.0" "transformers==4.57.6" "faster-whisper==1.2.1"
+
+# Blender ortamı (Python 3.11) — PyPI'dan
+uv venv -p 3.11 ../bpy-env
+uv pip install -p ../bpy-env "bpy==5.0.1" "numpy==1.26.4"
+
+# Sistem paketleri (Debian/Ubuntu; root değilsen sudo)
+apt-get update && apt-get install -y libegl1 libegl-mesa0 libgbm1     # Workbench/Eevee başsız çizim için şart
+apt-get install -y ffmpeg fonts-inter                                    # yoksa
+```
+- `torch` ve `torchaudio` ayrıca yazılır: coqui-tts onları yalnız `cpu`/`cuda` eklerinde ister. `six` de ayrıca yazılır. `[codec]` eki `torchcodec`'i kurar.
+- `transformers` 5'in altında kalmalı; sürüm sabitlemeden kuracaksan `"transformers>=4.57,<5"` yaz.
+- Kurulu öteki sürümler: torchcodec 0.17.0, ctranslate2 4.9.1, av 19.0.2, huggingface-hub 0.36.2, numpy 2.5.5 (ses) / 1.26.4 (Blender; `bpy` `numpy<2` ister).
+- `uv` yoksa: `python3.12 -m venv ../tts-env && ../tts-env/bin/python -m pip install …` (doğrulanmadı). Sistemde 3.11 ya da 3.12 yoksa `uv` yönetilen Python indirmeye çalışır (github.com; doğrulanmadı, burada sistem Python'ları kullanıldı).
+- apt paketleri kapsayıcı yeniden kurulunca kaybolur: her oturumun başında denetle.
+- Ortam yolları varsayılandan farklıysa proje `CLAUDE.md`'sine yaz.
+
+### İlk çalıştırmada inen modeller
+| Model | Kaynak (Hugging Face) | Boyut | İndiren adım |
+|---|---|---|---|
+| XTTS-v2 (v2.0.3) | `tts-hub/XTTS-v2` (coqui-tts `TTS/.models.json` → `repo_id`) | 1,87 GB | ilk `araclar/xtts_secmeli.py` |
+| Whisper small | `Systran/faster-whisper-small` | 0,48 GB | `araclar/xtts_secmeli.py` (deneme seçimi) |
+| Whisper medium | `Systran/faster-whisper-medium` | 1,53 GB | `araclar/asr_kontrol.py` (varsayılan `model=medium`) |
+
+- Hepsi `~/.cache/huggingface/hub/models--<kurum>--<ad>/` altına iner (`HF_HOME` ya da `HF_HUB_CACHE` yeri değiştirir). `~/.local/share/tts/tts_models--multilingual--multi-dataset--xtts_v2/` klasörü boş kalır; model orada değildir.
+- İndirme kendiliğinden olur; elle dosya çekme. Başlamadan önce tek cümleyle haber ver (üçü ≈ 3,9 GB).
+- `COQUI_TOS_AGREED=1` **yalnız kullanıcı CPML'i (ticari olmayan kullanım) açıkça kabul ettikten sonra** verilir. Değişken yoksa coqui-tts etkileşimli onay sorar; `xtts_secmeli.py` "COQUI_TOS_AGREED=1 gerekli" deyip çıkar.
+
+## 3. Ortam hazır mı
+```bash
+bash araclar/ortam_denetle.sh [tts-env yolu=../tts-env] [bpy-env yolu=../bpy-env]
+```
+- Hiçbir şey kurmaz, indirmez, değiştirmez; ≈6 sn sürer. Çıkış kodu: 0 = EKSİK yok, 1 = en az bir EKSİK.
+- Her satır `TAMAM`, `EKSİK` (altında `kur:` komutu ya da `not:`), `UYARI` ya da `BİLGİ` ile başlar. Yalnız EKSİK satırlarının komutlarını çalıştır, sonra yeniden denetle.
+- Yeni oturumda ve yeni kapsayıcıda ilk iş olarak çalıştır.
+
+| Bölüm | Denetlenen |
+|---|---|
+| Araçlar | `uv`; `ffmpeg` + `ffprobe`; `libx264`, `aac`, `ass` filtresi; ffmpeg derleme lisansı; altyazı yazı tipi; sistem `python3` + numpy |
+| Ses ortamı | Python sürümü; gerçek `import` ile torch, torchaudio, six, transformers (4.57 ≤ sürüm < 5), `TTS.api`, faster_whisper, numpy |
+| Blender ortamı | `libegl1 libegl-mesa0 libgbm1`; Python 3.11; `bpy`'nin sistem kitaplıkları (`ldd`); `bpy` sürümü; numpy; Cycles eklentisi + OIDN; Workbench ve Cycles ile birer 64x64 deneme karesi (geçici klasöre çizilir, silinir) |
+| Modeller | XTTS-v2, Whisper small, Whisper medium önbellekte ve tam mı |
+| Donanım | sistem ve glibc, çekirdek sayısı, RAM, boş disk (eksiklerin gerektirdiği kadar var mı), GPU |
+
+## 4. Lisanslar
+| Araç / model | Lisans (kaynak) | Ticari kullanım | Not |
+|---|---|---|---|
+| Blender `bpy` 5.0.1 | GPL-3.0 (paket METADATA) | Evet | Blender'a göre üretilen görüntü GPL kapsamında değildir (yerel dosyadan doğrulanmadı) |
+| Cycles | Apache-2.0 (`bpy` içindeki `cycles/license/readme.txt`) | Evet | |
+| OIDN 2.3.3 | Apache-2.0 (üst kaynak; pakette lisans dosyası yok, doğrulanmadı) | Evet | `bpy` ile gelir |
+| coqui-tts 0.28.0 (kod) | MPL-2.0 (METADATA) | Evet | Model lisansı ayrıdır |
+| **XTTS-v2 (model)** | **CPML 1.0.0** (önbellekteki `LICENSE.txt`) | **Hayır** | Model ve ÇIKTILARI yalnız ticari olmayan amaçla; doğrudan ya da dolaylı ödeme alınamaz |
+| faster-whisper 1.2.1, ctranslate2 4.9.1 (kod) | MIT (METADATA) | Evet | |
+| Whisper small / medium (Systran dönüşümü) | MIT (model kartına göre; önbellekte lisans dosyası yok, doğrulanmadı) | Evet | Yalnız denetimde kullanılır; çıktıya girmez |
+| torch 2.15.0, torchaudio 2.11.1 | BSD-3-Clause ağırlıklı, izin verici bileşik lisans (METADATA) | Evet | |
+| `nvidia-*` CUDA kitaplıkları (15 paket; `torch` PyPI tekerleğiyle gelir) | NVIDIA özel lisansı (METADATA: 14'ünde `LicenseRef-NVIDIA-Proprietary`, birinde `NVIDIA Proprietary Software`) | Koşulları doğrulanmadı | Ücretsiz ama açık kaynak DEĞİL; CPU'da kullanılmaz, çıktıya girmez; lisans metni: `<tts-env>/lib/python3.12/site-packages/nvidia_*.dist-info/licenses/License.txt` (15 paketin 14'ünde var) |
+| transformers 4.57.6 | Apache-2.0 (METADATA) | Evet | |
+| ffmpeg 6.1.1 (Ubuntu paketi) | GPL v2+ (`--enable-gpl`; `ffmpeg -L`) | Evet (araç olarak) | Derlemeye göre LGPL ya da GPL; `--enable-nonfree` derleme yeniden dağıtılamaz |
+| Inter yazı tipi (`fonts-inter`) | SIL OFL 1.1 ve Apache-2.0 (paketin `copyright` dosyası) | Evet | Altyazıyla videoya gömülür; OFL yazı tipiyle üretilen belgeyi kısıtlamaz |
+| espeak-ng (yalnız kullanıcı taslak ses isterse) | GPL-3.0 (bildirilen; kurulu değil, doğrulanmadı) | Doğrulanırsa evet (araç olarak) | Standart akışta yok |
+| Sahne betikleri (`import bpy`) | Betik başkasına DAĞITILIRSA GPL uyumlu lisans ister (bildirilen: Blender'ın lisans açıklaması; yerelde doğrulanamadı) | — | Üretilen video bundan etkilenmez; bu skill'in örnek motorları ve araçları GPL-3.0-or-later ile gelir (`LICENSE`) |
+| Chatterbox Multilingual (PyPI paketi `chatterbox-tts`) | MIT ve Türkçe desteği bildirilen; bu skill'de kurulmadı ve denenmedi | Doğrulanırsa evet | Kurmadan önce model kartından doğrula |
+
+- "Ücretsiz" ile "açık kaynak" aynı şey değil: XTTS-v2 modeli ve `nvidia-*` paketleri ücretsizdir ama açık kaynak değildir. Tabloda olmayan bir araç kuracaksan önce lisansına bak.
+- **Ticari** = doğrudan ya da dolaylı gelir: reklam, satış, müşteri ya da şirket işi, sponsorlu içerik, para kazanan kanal. Bunlar XTTS sesiyle yapılamaz.
+- **Çıktı videonun lisans notu:** CPML, çıktıyı alan herkese koşulların ya da bağlantısının iletilmesini ister. XTTS-v2 sesi içeren videonun raporuna ve teslim mesajına şu satırı aynen yaz; kullanıcıya videoyu paylaşırken açıklamaya eklemesini söyle:
+  `Ses: Coqui XTTS-v2 · Coqui Public Model License 1.0.0 (yalnızca ticari olmayan kullanım) · https://tts-hub.github.io/cpml/LICENSE.txt`
+- Ticari iş: XTTS-v2 kullanma. Kullanıcının kendi kayıtları ya da Chatterbox Multilingual (tablodaki koşulla); hiçbiri yoksa engeli bildir ve dur.
+- Gerçek bir kişinin sesi, o kişinin açık izni olmadan klonlanmaz (lisanstan bağımsız kural). Araç, referans kaydıyla yalnız `KLON_IZNI=1` verilince çalışır; sorulacak soru `referans/ses.md` 1. bölümde.
+
+## 5. Ağ
+| Ne için | Adresler |
+|---|---|
+| Python paketleri | `pypi.org`, `files.pythonhosted.org` |
+| Modeller (Hugging Face) | `huggingface.co`, `cdn-lfs.huggingface.co`, `cdn-lfs-us-1.huggingface.co`, `cas-bridge.xethub.hf.co`, `cas-server.xethub.hf.co`, `transfer.xethub.hf.co`, `us.aws.cdn.hf.co`, `cdn.hf.co` |
+| apt (Ubuntu) | `archive.ubuntu.com`, `security.ubuntu.com` |
+| Gerekmez | `download.pytorch.org` (erişilemedi; `torch` PyPI'dan sorunsuz kuruldu) |
+
+- Kısıtlı ağlı bulut oturumunda Hugging Face adresleri ortamın izin listesine eklenmelidir; yukarıdaki sekiz adres kurulumda kullanılan adreslerdir (tek tek hangisinin kullanıldığı doğrulanmadı).
+- **Engel kuralı:** bir indirme ya da adres engellenirse hangi adresin engellendiğini kullanıcıya bildir ve dur. Ayna, vekil, başka kaynak, doğrulamayı kapatma gibi dolanma yolları deneme.
+- Modeller önbellekteyken üretim yeniden indirme yapmaz (önbellek dosyaları ilk indirmeden beri değişmedi). Tamamen çevrimdışı çalışma denenmedi.
+
+## 6. Sorun → çözüm
+| Belirti | Neden | Çözüm |
+|---|---|---|
+| Kurulum `download.pytorch.org`'a gidiyor | Komuta `--index-url` ya da `--extra-index-url` eklenmiş | Standart komut yalnız PyPI kullanır (2. bölüm); o seçeneği ekleme. Adres engellendiyse kullanıcıya bildir ve dur; onaylarsa standart komutla sürdür |
+| coqui-tts kurulu ama `No module named 'six'` ya da `torch` yok | Zorunlu bağımlılık olarak gelmiyorlar | `uv pip install -p ../tts-env six torch torchaudio` |
+| XTTS üretirken `'NoneType' object has no attribute 'get_seq_length'` | `transformers` 5.x | `uv pip install -p ../tts-env "transformers>=4.57,<5"` |
+| faster-whisper'a dosya yolu verince `metadata_errors` içeren `TypeError` | `av` ile dosya çözme uyumsuzluğu | Sesi ffmpeg ile `-ac 1 -ar 16000 -f f32le` çöz, `numpy.float32` dizisini `transcribe()`'a ver (araçlar böyle yapar) |
+| Workbench/Eevee render başsız makinede açılmıyor | EGL kitaplıkları yok | `apt-get install -y libegl1 libegl-mesa0 libgbm1`; kapsayıcı yenilenince yeniden |
+| `E: Unable to locate package libegl1` | Paket dizini boş | Önce `apt-get update` |
+| Her karede `EGL Error (0x3009): EGL_BAD_MATCH` | Yazılım GL uyarısı | Zararsız; kare kaydedilir |
+| Cycles'ta `WARNING CUEW initialization failed` | CUDA yok | Zararsız; CPU'da sürer |
+| Eevee çok yavaş, sekme ışığı yok | GPU'suz makinede llvmpipe ile çizer (proje ölçümü: 91 sn/kare; Cycles 21 sn/kare) | 3D'de Cycles CPU + OIDN kullan; Workbench yalnız 2D |
+| `import bpy` → `lib….so: cannot open shared object file` | X11/GL sistem kitaplıkları eksik (`ldd`: libX11, libXrender, libXfixes, libXi, libxkbcommon, libSM, libICE, libGL, libXext) | `apt-get install -y libx11-6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libxext6` (burada kuruluydu; eksik durumda doğrulanmadı) |
+| `bpy` kurulmuyor: uygun tekerlek yok | Ortam Python 3.11 değil | `uv venv -p 3.11 ../bpy-env` |
+| Hugging Face indirmesi 403 ya da bağlantı hatası | Adres izin listesinde yok | Adresi kullanıcıya bildir ve dur (5. bölüm) |
+| XTTS modeli `~/.local/share/tts/…` altında yok | Model Hugging Face önbelleğinde durur | `~/.cache/huggingface/hub/models--tts-hub--XTTS-v2` altına bak ya da denetim betiğini çalıştır |
+| XTTS çalışmıyor: lisans sorusu ya da "COQUI_TOS_AGREED=1 gerekli" | CPML onayı verilmemiş | Kullanıcıya sor; kabul ederse komutun başına `COQUI_TOS_AGREED=1` |
+| Arka plan render'ı 30 dk ya da 2 saat sonra kesildi | Arka plan işi süre sınırı | Aynı `frames` komutunu yeniden çalıştır: var olan kareler atlanır. Önce çıktı klasöründeki `tmp_*` dosyalarını sil |
+| `uv pip check` uyumsuzluk bildiriyor (`kernels` ↔ huggingface-hub; `bpy` "different platform") | Bu sürüm kümesinde beklenen uyarılar | Yok say; XTTS, Whisper ve `bpy` bu hâlde çalışıyor |
+| Disk doldu | `tts-env` 6,2 GB + modeller 3,9 GB | Eski `kareler/` klasörlerini sil; `HF_HOME` ile önbelleği geniş diske al (doğrulanmadı) |
+
+## 7. Süre beklentisi (GPU yok, 4 çekirdek, 720x1280, 30 fps)
+| Adım | Hız | 30 sn'lik bölüm (≈900–1000 kare, 9–10 replik) |
+|---|---|---|
+| Ortam denetimi | ≈6 sn | — |
+| XTTS seslendirme | deneme başına ≈8–13 sn (3–6 sn'lik replik; üretim + Whisper small dinleme; deneme dosyalarının zaman damgalarından) | 3 denemeyle ≈4–7 dk + model yükleme ve onarım turları (6 deneme). Deneme üretiminde 3 replik / 7 deneme, yükleme dahil 185 sn (makine başka render'la doluyken) |
+| Whisper medium denetimi | 3 replik 32–35 sn, yükleme dahil (deneme üretimi, makine doluyken) | 9–10 replik ölçülmedi |
+| 2D Grease Pencil, ışıksız (`isik=0`) | tek süreç ≈1,1–1,4 sn/kare; iki paralel süreçte süreç başına ≈2,4 | ≈20–23 dk |
+| 2D Grease Pencil, ışıklı (`isik=1`, standart) | tek süreç ≈2,2–2,5 sn/kare; iki paralel süreçte süreç başına 4,2–4,5 | ≈36–40 dk |
+| 3D Cycles (8 örnek + OIDN) | ≈12–23 sn/kare, tek süreç dört çekirdeği doldurur | ≈3,5–6 saat |
+| Kurgu (ffmpeg) | ölçülmedi | — |
+
+- 2D ve 3D hızları proje ölçümüdür (`referans/grease_pencil.md`, `referans/blender_3d.md`). Ölçüm: 171 kare / 40 dk ≈ 14 sn/kare ortalama, hacimli çekimlerde ≈22 sn/kare.
+- Toplam: 2D bölüm ≈ 1 saat, 3D bölüm ≈ 4–7 saat (ses + test kareleri + tam render). Tam render'dan önce kullanıcıya süreyi söyle.
+- Daha az çekirdekte süre uzar (ölçülmedi). 3D render sürerken aynı makinede başka ağır iş çalıştırma.
+- İlk kurulumun süresi ağ hızına bağlıdır (ölçülmedi); kurulu boyut ≈7 GB paket + ≈3,9 GB model.

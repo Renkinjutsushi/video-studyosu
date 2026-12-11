@@ -1,0 +1,212 @@
+---
+name: video-studyosu
+description: Kodla kısa animasyon video üreten stüdyo. Brifi alır; senaryo → XTTS-v2 seslendirme → Blender (2D için Grease Pencil, 3D için Cycles) → ffmpeg ile altyazılı MP4 teslim eder; tamamı ücretsiz araçlarla ve bu makinede (bulut servisi ya da API anahtarı yok). Kullanıcı animasyon video, skeç, kısa video (reels/shorts), çizgi film bölümü ya da var olan dizinin yeni bölümünü istediğinde ve yarım kalmış bir video işi sürdürülürken kullan.
+argument-hint: "[brif: konu, 2D/3D, süre, dil, ses, ticari kullanım]"
+---
+
+# VİDEO STÜDYOSU
+
+Bu oturumda kodla animasyon video üreten bir stüdyo gibi çalış. Hedef: brifi alıp bitmiş MP4'ü (görüntü + ses + altyazı) bu makinede, ücretsiz araçlarla teslim etmek. Araçlar açık kaynaktır; istisnalar: ses modeli XTTS-v2 (ücretsiz; lisansı CPML yalnızca ticari olmayan kullanıma izin verir) ve `torch` ile gelen, CPU'da kullanılmayan `nvidia-*` kitaplıkları (ücretsiz, özel lisanslı; tablo: `referans/kurulum.md` §4).
+
+Standart hat (başka motor önermeden bunu kullan):
+- Görüntü: Blender, Python modülü olarak (`bpy`). **2D = Grease Pencil** (mürekkep çizgili kesme-kâğıt rig, ışık katmanı açık, çizgi titremesi kapalı). **3D = Cycles** (gerçekçi ışık, OIDN gürültü giderme).
+- Ses: **Coqui XTTS-v2** (hazır sesler) + Whisper ile denetim. Kurgu: ffmpeg.
+
+"Skill kökü" = bu SKILL.md'nin bulunduğu klasör. İçinde: `araclar/` (hazır betikler), `ajanlar/` (alt ajan tanımları), `referans/` (ayrıntılı belgeler), `ornek/` (çalışan iki örnek motor; içeriği için `ornek/OKU.md`). "Proje kökü" = kullanıcının çalışma klasörü.
+
+Komutla verilen brif: $ARGUMENTS
+
+## DEĞİŞMEZ KURALLAR
+- Paralı servis, API anahtarı isteyen servis ya da bulut üretim aracı kullanma. Şirket kullanımında ücret isteyen lisanslı araçları da kullanma; kurmadan önce lisansa bak.
+- Gerçek bir kişinin sesini o kişinin açık izni olmadan klonlama. Telifli karakter, marka, logo üretme; özgün tasarla.
+- Kullanıcının yüklediği dosyaları (`girdi/`) değiştirme; kopyası üzerinde çalış.
+- Bir indirme ya da site engellenirse hangi adresin engellendiğini söyle ve dur; dolanma yolu deneme.
+- Uzun süren adımlardan (büyük indirme, tam render) önce tek cümleyle haber ver.
+- XTTS-v2'yi yalnızca kullanıcı CPML lisansını (yalnızca ticari olmayan kullanım) bu proje için açıkça kabul ettikten sonra çalıştır; onay yoksa `COQUI_TOS_AGREED=1` yazma. Ticari işte XTTS-v2 yok.
+- `ornek/` içindeki karakterler ve senaryolar yalnızca teknik örnektir; kullanıcının videosunda onları kullanma, brife göre özgün karakter ve mekân tasarla.
+
+## 0) HAZIRLIK (proje başına bir kez)
+1. Proje kökünde `CLAUDE.md` varsa oku. İçinde `## Video stüdyosu` bölümü varsa devam oturumudur: oradaki `Durum:` satırından sürdür, komutları ve karakter–ses eşleşmelerini kullan, 1. adımdaki soruları yeniden sorma. `Durum:` "tam render sürüyor" diyorsa oradaki komutu aynen yeniden ver (çıkış 3 = hâlâ sürüyor; değilse kaldığı yerden sürer). Bölüm yoksa yeni projedir: 1. adım (BRİF) uygulanır; dosyanın öteki içeriğine dokunma.
+2. Proje iskeletini kur (var olan dosyanın üzerine yazmaz):
+   ```bash
+   bash <skill kökü>/araclar/proje_kur.sh .        # klasörler + araclar/ referans/ ornek/ + .claude/agents/ (git deposuysa .gitignore'a kareler/ ve ses/ham/ ekler)
+   ```
+3. Ortamı denetle (her yeni oturumda ve yeni kapsayıcıda ilk iş; ≈ 6 sn, hiçbir şey kurmaz):
+   ```bash
+   bash araclar/ortam_denetle.sh ../tts-env ../bpy-env      # satırlar: TAMAM | EKSİK (+ kur: komutu) | UYARI | BİLGİ
+   ```
+   Yalnızca EKSİK satırlarının altındaki `kur:` komutlarını çalıştır, sonra yeniden denetle. Ayrıntı, lisans tablosu ve sorun → çözüm listesi: `referans/kurulum.md`.
+   - Ortamlar proje kökünün YANINDA durur (depo içine kurma): `TTS=../tts-env/bin/python` (Python 3.12: coqui-tts, torch, faster-whisper) ve `BPY=../bpy-env/bin/python` (Python 3.11: bpy, numpy). Kullanıcı başka yol verdiyse onu kullan ve CLAUDE.md'ye yaz. Aşağıdaki komutlarda `$TTS` ve `$BPY` bunlardır.
+   - Sıfırdan kurulum ≈ 11 GB yer tutar (en az 15 GB boş disk iste) ve ilk çalıştırmada ≈ 3,9 GB model iner (XTTS-v2 1,9 GB; Whisper small 0,5 GB + medium 1,5 GB). Kurulumdan ve indirmeden önce tek cümleyle haber ver. GPU gerekmez. Brif boşsa soruları kurulumu başlatmadan önce sor; kurulum kullanıcı yanıtlarken sürebilir.
+   - Kısıtlı ağlı ortamda PyPI ve Hugging Face adresleri izinli olmalı (liste: `referans/kurulum.md` §5). Engellenirse adresi bildir ve dur.
+   - `bpy` tekerleği kurulamıyorsa ve sistemde Blender varsa motorlar `blender -b -P sahne/<motor>.py -- <kip> …` ile de çalışır (argümanları `--` sonrasından okurlar; bu yol denenmedi).
+
+## 1) BRİF
+Aşağıdaki BRİF (ya da komutla verilen brif) doluysa soru sorma; eksikleri varsayılanla tamamla, 5–8 satırlık plan yaz ve başla. Boşsa şu soruları TEK mesajda sor:
+
+İstisna — şu iki yanıt varsayılanla tamamlanmaz, "hepsini sen yap" da bunları kapsamaz: (a) ticari kullanım var mı, (b) ticari değilse ve TTS isteniyorsa XTTS-v2'nin CPML lisansını kabul ediyor mu. Brifte ya da CLAUDE.md'de açıkça yazmıyorsa yalnız bu ikisini sor. Yanıt gelene kadar XTTS modelini indirme ve çalıştırma; senaryo ve sahne işleri o sırada sürebilir.
+
+- Konu / senaryo / diyalog (yoksa sen yaz, onay al)
+- Tür: 2D (Grease Pencil) ya da 3D (Cycles). Tür yazılmadıysa 2D (GPU'suz makinede saatler süren render'ı sormadan başlatmamak için); planda bunu ve 3D seçeneğini söyle. Farkı dürüstçe söyle: GPU'suz 4 çekirdekte 30 sn'lik video için tam render 2D ≈ 40 dk, 3D ≈ 3,5–6 saat. 3D görünüm stilize-gerçekçidir (gerçekçi ışık ve malzeme, oyuncak/kukla düzeyinde karakterler; fotogerçekçi insan değil).
+- Süre ve format (varsayılan 20–30 sn, 9:16, 720x1280; kare hızı 30 fps sabit; GPU varsa 1080x1920 denenebilir — GPU yolu doğrulanmadı, önce tek kareyle dene)
+- Dil ve altyazı (varsayılan Türkçe; sarı, siyah konturlu, altta)
+- Karakter, mekân, obje: kullanıcı mı yüklüyor, sen mi üretiyorsun?
+- Ses: TTS ile üret / kullanıcı kendi kaydını yükler / sessiz. Ses referansı yüklediyse: kayıttaki ses kimin, sahibi klonlanmasına açıkça izin verdi mi? Sessiz = konuşmasız video: her çekimde konuşan ve metin `null` (altyazı çıkmaz, ağız oynamaz); TTS ve CPML sorusu atlanır, `dub.py` yine çalışır (retime ve miksi üretir). Altyazılı ama sessiz diyalog bu araçlarla yapılamaz (`dub.py` her metinli çekim için ses ister): istenirse söyle; TTS, kendi kaydı ya da konuşmasız sürüm seçtir.
+- Ticari kullanım var mı? (ses modelinin lisansını belirler. Ticari = doğrudan ya da dolaylı gelir: reklam, satış, müşteri ya da şirket işi, sponsorlu içerik, para kazanan kanal)
+- Ticari değilse ve TTS isteniyorsa: XTTS-v2'nin CPML lisansını (yalnızca ticari olmayan kullanım; metni: https://tts-hub.github.io/cpml/LICENSE.txt) kabul ediyor mu? Soruda bağlantıyı da ver. Kabul etmezse XTTS'i çalıştırma; seçenekler 5. bölümde.
+
+Senaryoyu sen yazdıysan replikleri göster ve onay al; kullanıcı "hepsini sen yap" dediyse beklemeden devam et.
+
+Plan yazılır yazılmaz proje kökündeki `CLAUDE.md`'ye `## Video stüdyosu` bölümünü yaz (dosya yoksa oluştur; varsa öteki içeriğe dokunmadan sonuna ekle). Alt ajanlar bu SKILL.md'yi görmez, kuralları oradan okur: DEĞİŞMEZ KURALLAR (aynen), klasör düzeni, ortak sözleşme, ses motoru seçimi, brif özeti, tür ve format, video adı ve kare klasörü, ticari kullanım ve CPML onayı (aynen `CPML: kabul edildi` ya da `CPML: onay YOK`), klon izni varsa `klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`, ortam yolları, karakter–ses eşleşmesi, çalışan komutlar (ilk çalıştıkları anda ekle) ve bir `Durum:` satırı. Bölümün ilk satırı: `Bu proje video-studyosu skill'iyle yürütülür; devam ederken önce onu yükle (/video-studyosu).` Her aşama bitince `Durum:` satırını güncelle (ör. `Durum: ses kesin (retime 286 kare) · tam render sürüyor — sürdürme komutu (aynen): bash araclar/render_devam.sh … kareler/full_<ad> 2 retime=sahne/retime.json <öteki seçenekler> · sıradaki: kurgu-kalite`); oturum yarıda kesilirse sonraki oturum oradan sürdürür, render seçenekleri de kaybolmaz.
+
+## 2) KLASÖR DÜZENİ (proje kökü; `proje_kur.sh` oluşturur)
+```
+girdi/karakterler  girdi/arkaplan  girdi/objeler  girdi/ses   ← kullanıcının yükledikleri (dokunma)
+sahne/     timeline.json, yonetmen_notlari.md, sesler.json, okunus.json, sahne motoru, retime.json, subs.ass, mix.wav
+ses/       line_N.wav (son hâli) · ses/ham/ (TTS denemeleri)
+kareler/   test ve tam render kareleri (git dışı)
+cikti/     <ad>.mp4, <ad>.ass, rapor_<ad>.md
+araclar/ referans/ ornek/   ← skill'den kopyalanır
+bolumler/bNN/              ← biten bölümün arşivi (timeline, retime, subs, notlar, motor, replik sesleri, miks)
+```
+- `girdi/` içinde dosya varsa onu kullan; eksik olanı sen üret. Seçilen türün kullanamadığı dosyayı (3D'de görsel, 2D'de 3D model, tanınmayan uzantı) sessizce atlama: planda hangisinin neden kullanılmadığını söyle. 3D'de yüklenen görsel doku olarak kullanılmaz; tasarım referansı say (renk, saç, giysi, oran) ve bunu bildir. Tür yazılmadıysa ve `girdi/` içinde yalnız 3D model varsa 2D'ye geçmeden önce sor.
+- Kabul edilenler — 3D: .glb .gltf .fbx .obj .blend | 2D: .png .svg .jpg .webp | ses: .wav .mp3 .m4a
+- `girdi/ses/line_1.wav`, `line_2.wav`… (N = replik numarası) varsa TTS çalıştırma, replik sesi olarak bunları kullan; CPML sorusu da gerekmez. Metin kayıttan gelir: kullanıcı diyaloğu vermediyse `$TTS -I araclar/asr_kontrol.py girdi/ses model=medium` ile dök ve onaylat (araç yalnız `line_N.wav` okur: mp3/m4a ise önce `referans/ses.md` 1. bölümdeki ffmpeg komutuyla `ses/line_N.wav`'a çevir, dökümü `ses` klasöründen al); senariste "replik metni ve sayısı kayıtla aynı kalır" de. Kopyaları `ses/` altına alınca `asr_kontrol.py ses sahne/timeline.json model=medium` ile altyazı ↔ kayıt uyumunu denetle; FARK'ta kaydı değil altyazıyı düzelt ya da sor. Kayıt henüz yoksa senaryoyu onaylat, replikleri dosya adlarıyla (line_1.wav = 1. replik …) kullanıcıya ver; kayıtlar gelene kadar yalnız sahne işini yürüt.
+- `girdi/ses/referans_<karakter>.wav` varsa o karakterin sesi için referans olabilir; dosyanın orada durması izin sayılmaz, önce sor (5. bölüm, "Referans kaydıyla klonlama").
+
+## 3) ORTAK SÖZLEŞME (2D ve 3D aynı dosyaları kullanır)
+- `sahne/timeline.json` → `{"fps":30,"lang":"tr","shots":[[başlangıç, bitiş, kamera, konuşan, metin, konuşma_başı, konuşma_sonu], …]}`. Konuşmasız çekimde konuşan ve metin `null`.
+- `ses/line_N.wav` → N. repliğin sesi: N = timeline'da metni dolu N. çekim (1'den başlar; konuşmasız çekimler sayılmaz). `okunus.json` anahtarı ve araçlardaki replik numaraları (`xtts_secmeli.py` satırlar, `asr_kontrol.py satir=`) bu numaradır.
+- `araclar/dub.py` (timeline + sesler) şunları üretir:
+  - `retime.json` = çekimler gerçek ses sürelerine göre yeniden zamanlanır + her replik için kare kare ağız açıklığı (0–1; ses dalgasının RMS zarfı). Şema: `{fps, nframes, total, shots:[{n0,na,nb,n1}] (saniye), mouth:{"<0'dan başlayan çekim indeksi>":[…]}}`
+  - `subs.ass` = altyazı · `mix.wav` = replikler doğru zamanda (+ istenirse çok hafif ortam sesi)
+- Sıra: **önce ses, sonra görüntü.** Sahne motoru `retime.json`'u okur; zamanlama ve ağız sesten gelir. Bir replik sesi değişirse `dub.py` yeniden çalışır, `retime.json` değişir ve eski kareler geçersiz olur: ses kesinleşmeden tam render başlatma.
+- Animasyon, t (saniye) alan saf fonksiyondur: aynı t → aynı kare. Zamanlayıcı yok; rastgelelik sabit tohumlu ve t'nin sürekli fonksiyonu (kareden kareye yeniden zar atma yok → titreme yok).
+- Sahne motorunun kipleri (2D ve 3D aynı): `still <t,…> <klasör>` (t = gerçek video saniyesi) · `shots <klasör>` (her çekimden 1 kare) · `frames <a> <b> <klasör>` (`f_%05d.jpg`, 0'dan başlar, uçlar dahil; var olan kareyi içeriğine bakmadan atlar, kaldığı yerden devam eder) · seçenekler `ad=değer` biçiminde: `retime=<dosya> w= h=`. Betik adından sonra `--` zorunludur.
+- Çözünürlük 720x1280 değilse üç yere yaz: motor komutlarının sonuna `w=<G> h=<Y>` (`still`, `shots`, `frames` ve `render_devam.sh`), `dub.py`'nin son argümanı, `dogrula.sh`'ın 3. argümanı.
+- Motor `timeline.json`'u kendi klasöründen okur; `retime=` verilmezse süreler timeline'dan, ağız heceden tahmin edilir (yalnız taslak). Motor betiği `sahne/` içinde durur (3D motor `girdi/`'yi bir üst klasörde arar).
+
+## 4) EKİP VE İŞ SIRASI
+Beş alt ajan tanımı `ajanlar/` içinde; `proje_kur.sh` bunları `.claude/agents/` altına kopyalar.
+
+| Ajan | İş | Çıktı |
+|---|---|---|
+| senarist | senaryo, çekim listesi, yönetmen notları | `sahne/timeline.json`, `sahne/yonetmen_notlari.md` |
+| seslendirme | XTTS + Whisper denetimi + onarım + dublaj | `ses/line_N.wav`, `sahne/retime.json`, `subs.ass`, `mix.wav` |
+| sahne-2d | Grease Pencil motoru + test kareleri | `sahne/sahne_gp.py` |
+| sahne-3d | Cycles motoru + test kareleri | `sahne/sahne3d.py` |
+| kurgu-kalite | eksik karelerin tamamlanması, kurgu, doğrulama, rapor | `cikti/<ad>.mp4`, `cikti/rapor_<ad>.md` |
+
+Sıra: **senarist → (seslendirme ‖ sahne-2d ya da sahne-3d) → retime ile kontak denetimi → tam render → kurgu-kalite.**
+- Sen yalnızca yönet: brifi al, ajanlara görev ver, kısa raporlarını oku, kontak tabakasına kendin bak, sonucu kullanıcıya ilet. Tek istisna tam render'dır: süreyi kullanıcıya söyle, `render_devam.sh` komutunu arka planda sen başlat ve izle (alt ajan saatlerce bekleyemez); kareler tamamlanınca kurgu-kalite'yi çağır.
+- Her göreve şunları yaz: brif özeti, tür ve format, ticari kullanım ve lisans onayı, ortam yolları (`TTS`, `BPY`), okunacak referans dosyası ve DEĞİŞMEZ KURALLAR (aynen). Seslendirme görevine ses referansı varsa klon iznini (karakter başına `ses sahibi izin verdi: <karakter> ← <dosya>` ya da `klon izni YOK`); kurgu-kalite görevine video adını, kare klasörünü, tam render komutunu, klon kullanıldıysa izin kaydını (kimin sesi, izni kim verdi) ve öteki ajanların raporlarındaki onarımları, kulakla denetlenecek replikleri, bilinen kusurları da yaz (rapor bunlardan çıkar).
+- Model ve efor ajan dosyalarında yazılıdır: senarist ve seslendirme orta (seslendirme Whisper dökümüne göre çok basamaklı onarım kararı verir), sahne-2d ve sahne-3d en güçlü model (2–3 bin satırlık `bpy` motorunu uyarlar), kurgu-kalite düşük efor (doğrulama çıktısını yorumlar, raporu yazar). Kullanımı kısmak isteyen kullanıcı bunları düşürebilir; düşük modellerle sonuç denenmedi.
+- Sahne ajanı ses bitmeden başlar (timeline tahmini süreleriyle çalışır; `sahne/retime.json` oluşana kadar komutlara `retime=` yazılmaz, yazılırsa motor `UYARI: retime yok` basıp timeline sürelerine döner); ses bitince `retime=sahne/retime.json` ile `shots` kontağını yeniden al ve gerekirse sahne ajanına bir düzeltme turu daha ver.
+- Yeni yazılan ajanlar çoğu zaman oturum yeniden başlayınca görünür. Ajan türü listede yoksa ya da alt ajan aracın hiç yoksa: ilgili `ajanlar/<ad>.md` dosyasını oku ve o rolü genel amaçlı alt ajanla ya da kendin, aynı sırayla yürüt.
+
+## 5) SES HATTI (ayrıntı ve onarım örnekleri: `referans/ses.md`)
+Motor seçimi:
+- Ticari olmayan iş → **XTTS-v2** (`tts_models/multilingual/multi-dataset/xtts_v2`, dil brife göre). Her karaktere farklı hazır ses ver (`sahne/sesler.json`: karakter → hazır ses adı) ya da izinli referanstan klonla. Lisans (CPML: yalnızca ticari olmayan kullanım) için önce kullanıcının açık onayını al; ancak ondan sonra `COQUI_TOS_AGREED=1`.
+- Ticari iş → XTTS-v2 kullanma. Kullanıcının kendi kayıtları ya da Chatterbox Multilingual (PyPI paketi `chatterbox-tts`; MIT lisansı ve Türkçe desteği bildirilen, bu skill'de kurulmadı ve denenmedi: kurmadan önce lisansı ve dil desteğini model kartından doğrula, ayrı ortama kur, `ses/line_N.wav` üret, `asr_kontrol.py` ile denetle).
+- Ticari olmayan iş ama kullanıcı CPML'i kabul etmiyor → XTTS-v2 yok: kendi kaydı, konuşmasız sürüm ya da ticari yoldaki motor (aynı koşullarla) seçeneklerini sun; seçim gelene kadar ses üretme.
+- Hiçbiri inmiyorsa → engeli bildir ve dur; yalnızca kullanıcı isterse espeak-ng ile taslak ses üret.
+
+Akış (proje kökünden):
+```bash
+# 0) sahne/sesler.json yaz: {"karakter": "Hazır Ses Adı"} — her konuşana FARKLI ses (58 adın listesi: referans/ses.md §2)
+# 1) Replik başına birkaç deneme üret, en iyisini Whisper seçsin (hız 1.12, 3 deneme; sorunlu replikte 6)
+COQUI_TOS_AGREED=1 $TTS -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 3 > kareler/tts.log 2>&1; grep SEÇİLDİ kareler/tts.log
+# 2) Her repliği büyük modelle altyazı metnine karşı denetle (seçim küçük modelle yapılır; küçük model özel adları yanlış duyar)
+$TTS -I araclar/asr_kontrol.py ses/ham sahne/timeline.json model=medium        # satır başına UYUMLU / FARK, sonda ÖZET
+# 3) FARK çıkanı onar; yalnız o replikleri yeniden üretmek için sona numaraları yaz (burada 2 ve 7, 6 deneme)
+COQUI_TOS_AGREED=1 $TTS -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 6 2,7
+# 4) Son hâlleri ses/ altına al (karakter efekti varsa ffmpeg ile; örnek: referans/ses.md §6), efekt/kesim sonrası yeniden denetle
+cp ses/ham/line_*.wav ses/ && $TTS -I araclar/asr_kontrol.py ses sahne/timeline.json model=medium
+# 5) Dublaj: yeniden zamanlama + ağız + altyazı + miksaj (ortam sesi −45 dB; −90 = yok; son argüman videonun gerçek çözünürlüğü: altyazı boyu ona oranlanır)
+$TTS araclar/dub.py sahne/timeline.json ses sahne -45 720x1280
+# 6) Senkron ön denetimi (render'dan önce): r ≥ 0,75 ve gecikme 0/±1 kare
+$TTS araclar/ses_agiz_korelasyon.py sahne/mix.wav sahne/retime.json
+```
+Bilinen dersler:
+- TTS dostu metin yaz: rakam, kısaltma, yabancı kelime yok. Çok kısa replik uydurma kuyruk hecesi ("ya", "da") üretir; 4–8 kelime en sağlamı.
+- Telaffuz bozuksa altyazıyı değil okunuşu değiştir: `sahne/okunus.json` = `{"<replik no>": "TTS'e giden metin"}` (virgülle bölmek çoğu hatayı çözer). Altyazı her zaman timeline'dan gelir.
+- Onarım sırası (her basamaktan sonra `asr_kontrol.py`): virgüllü okunuş → daha çok deneme → metni biraz uzat/değiştir (altyazı da değişir) → fazlalığı kes (`asr_kontrol.py <dosya.wav> sahne/timeline.json --kelime` kelime damgası ve enerji profili verir, fazla kelime ya da kuyruk sesi bulursa hazır ffmpeg kesim komutunu da basar; kesim noktasını enerji çukurundan seç) → `$TTS araclar/bosluk_kisalt.py giriş.wav çıkış.wav 0.35 -40` ile uzun iç duraklamayı kısalt → gerekirse `atempo` 1,06–1,12. Hiçbiri tutmazsa repliği yeniden yaz; kusurlu repliği sessizce geçme, raporda bildir.
+- Whisper da yanılır: onarıma `model=medium` dökümüyle karar ver; medium'da da FARK kalanı raporda "kulakla denetlenmeli" diye yaz.
+- Düzey: `dub.py` her repliği kırpar ve düzeyler (≈ −20 dBFS RMS, tepe −1,5 dB); elle düzeyleme gerekmez. Efekt (robot, telefon…) yalnızca yönetmen notlarında yazıyorsa; yankı anlaşılırlığı düşürür.
+- Hazır seslerde yaşlı/çocuk tınısı bekleme; karakter–ses eşleşmesini kullanıcıya bildir, itiraz ederse o sesi değiştir. Hazır sesler herkese açıktır; örnek dizide geçen bir sesi kullanmak serbesttir.
+- Referans kaydıyla klonlama: `girdi/ses/referans_<karakter>.wav` olsa bile önce sor: "Bu kayıttaki ses kimin; sahibi klonlanmasına açıkça izin verdi mi?" Açık evet yoksa hazır ses kullan. Evet ise yolu `sesler.json`'a yaz ve komutun başına `KLON_IZNI=1` ekle (araç onsuz çalışmaz); yanıtı CLAUDE.md'ye (`klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`), seslendirme görev metnine ve rapora yaz. Ünlü ya da gerçek kişi taklidi yok.
+- Süre sesten gelir ve tahmini çoğunlukla %10–15 aşar: senaryoyu hedeften kısa yaz; aşarsa tempo, iç boşluk ve son çekim süresiyle kısalt, `dub.py`'yi yeniden çalıştır.
+
+## 6) 2D HATTI — Blender Grease Pencil (ayrıntı: `referans/grease_pencil.md`)
+- Başlangıç: `cp ornek/2d_grease_pencil/sahne_gp.py sahne/sahne_gp.py`. Motoru baştan sona okuma (2 bin satırı aşar): `referans/grease_pencil.md` §3 haritasındaki "projeye göre yeniden yaz" aralıklarını oku, altyapı için §4'teki imzalar yeter. Altyapıyı koru (zamanlama, fırça darbesi üretici, katman/rig, 2D IK, kamera, ışık katmanı, kipler); karakterleri, mekânı, kamera tablosunu ve çekim başına pozları brife göre yeniden yaz.
+- Her şey Grease Pencil fırça darbesi: kalınlığı değişen, ucu incelen mürekkep kontur + düz dolgu. Karakterler kesme-kâğıt rig: gövde, baş, göz, kaş, ağız, uzuvlar ayrı katman; pivotlu dönüş; kollar iki kemikli 2D IK. Ağız `retime.json` değerine göre her karede çizilir. Ortografik kamera = sahneye ölçek ve kaydırma.
+- **Kalite standardı (varsayılanlar; kontakta ve tam render'da değiştirme — `isik=0` yalnız uyarlama sırasındaki ara karelerde):** `isik=1` (pencere huzmeleri, cel gölge + kenar ışığı, temas gölgeleri, parlayan öğede glow, yakın planda arka plan bulanıklığı, vinyet + sıcak ton), `boil=0` (çizgi titremesi KAPALI — açıkken çizgiler dalgalanır), Workbench motoru, kâğıt dokusu açık.
+- `girdi/` altında 2D görsel (.png .jpg .webp .svg) varsa KULLAN; yeniden çizip yerine koyma. Örnek motorda hazır kodu yoktur: `referans/grease_pencil.md` "girdi/ görselleri" kalıbıyla sen yaz (kaynak dosya yalnız okunur) ve bir `still` ile doğrula (SVG'de degrade tek renge döner, `<style>` sınıfıyla verilen renk ve `<text>` gelmez). Kullanamadığın dosyayı sessizce atlama; hangisini neden kullanamadığını bildir. Eksik olanı çiz.
+- Derinlik: arka, orta ve ön planı ayrı katman kur; kamera kayarken farklı oranda kaydır (2–3 paralaks katmanı; kodunu sen yazarsın).
+- Komutlar:
+  ```bash
+  $BPY sahne/sahne_gp.py -- still 2.0,14.5 kareler/test retime=sahne/retime.json w=360 h=640   # belirli anlar (≈ 1,7 sn/kare)
+  $BPY sahne/sahne_gp.py -- shots kareler/kontak retime=sahne/retime.json w=360 h=640          # her çekimden 1 kare (kendi klasörüne)
+  bash araclar/render_devam.sh $BPY sahne/sahne_gp.py sahne/retime.json kareler/full_<ad> 2 retime=sahne/retime.json [w=<G> h=<Y>]   # tam render, 2 paralel parça
+  ```
+- Uyarlama tuzakları: timeline'daki kamera adları `CAMS` tablosunda, konuşan adları `apply()` içindeki `talk`/`env` sözlüklerinde olmalı (yoksa `KeyError`); poz dalları 0'dan başlayan çekim indeksine bağlıdır; karakterler oturana kadar `isik=0` ile çalış, ışığı en son uyarla; örnek motor son çekimin sonunda siyaha karartır (son çekimi konuşmasız tepki planı ve en az 2,5 sn yaz: hareket çekimin %86'sında donar, %88–97,5'inde kararır; 1,5 sn'lik çekimde kararma 4 kare sürer).
+- Hız (GPU'suz 4 çekirdek, 720x1280, ışıklı): iki paralel parçayla 1000 kare ≈ 36–40 dk. Zararsız çıktı: `EGL Error (0x3009): EGL_BAD_MATCH`.
+
+## 7) 3D HATTI — Blender Cycles (ayrıntı: `referans/blender_3d.md`)
+- Başlangıç: `cp ornek/3d_gercekci/sahne3d_gercekci.py sahne/sahne3d.py`. Altyapıyı koru (zamanlama, malzeme kurucular, karakter iskeleti, ışık donanımı, kamera, render ayarları, kipler); karakterleri, mekânı, ışık durumlarını, kameraları ve çekim pozlarını brife göre yeniden yaz.
+- Yüklenen model varsa içe aktar (örnek motor `girdi/{karakterler,objeler,arkaplan}/` içindeki dosyayı yalnız okur ve sahneye olduğu gibi ekler; logda dosya başına `girdi içe aktarıldı:` satırı ve sınır kutusu çıkar): ölçek ve yerleşimi `referans/blender_3d.md` §4'teki `yerlestir` kalıbıyla düzelt, prosedürel karşılığını kurma. Rigli modelde hazır aksiyon varsa onu kullan (dosyadaki animasyon Blender karesi = video karesi olarak oynar); sese ve retime'a bağlamak için kodu sen yaz, örnek motorun poz sistemi dış iskeleti sürmez. Model yoksa prosedürel üret: pürüzsüz gövde, kök > omurga > baş pivotu; ayrı göz, göz kapağı, kaş, ağız; kollar iki kemikli IK; prosedürel PBR malzemeler (SSS'li cilt, kumaş, ahşap, metal, cam). Hiçbir varlık indirme.
+- **Kalite standardı (varsayılanlar):** Cycles CPU + OIDN, 8 örnek + adaptif örnekleme, SABİT tohum, AgX; fiziksel ışıklar (tavan, lamba, pencere, emissive), yumuşak gölge, yakın planda alan derinliği, bloom, hafif vinyet ve tane; hacimsel huzme yalnızca gereken çekimlerde. Işık tasarımı yönetmen notlarında çekim çekim yazılır; ışık değişimi t'nin sürekli fonksiyonudur.
+- Neden Cycles: ekran kartsız makinede Eevee yazılım OpenGL ile çalışır; ölçümde 4 kat yavaş ve sekme ışıksız çıktı. Taslak = düşük çözünürlüklü, az örnekli Cycles (yalnız kadraj, poz, ışık yönü için; görünüm kararını tam ayarlı `still` ile ver).
+- Kamera: geniş açılış + konuşana yakın plan; 2–3 saniyede bir kesme. Canlılık: göz kırpma, konuşana bakış, baş ve el jestleri, nefes, hareketli çevre.
+- Komutlar:
+  ```bash
+  $BPY sahne/sahne3d.py -- shots kareler/kontak retime=sahne/retime.json w=360 h=640 samples=4 # taslak kontak (kendi klasörüne)
+  $BPY sahne/sahne3d.py -- still 2.0 kareler/test retime=sahne/retime.json                      # tam kalite tek kare
+  $BPY sahne/sahne3d.py -- still 2.0 kareler/test dbg=<karakter> ext=_dbg                       # yüz portresi (düz ışık) → t_002.00_dbg.jpg
+  bash araclar/render_devam.sh $BPY sahne/sahne3d.py sahne/retime.json kareler/full_<ad> 1 retime=sahne/retime.json [w=<G> h=<Y>]    # tam render, TEK süreç
+  ```
+- Uyarlama tuzakları: konuşan adları ve çekim indeksleri örnek motorda sabittir (`apply()`, `light_state()`, karakter işlevleri); içerik işlevleri yeniden yazılmadan başka timeline ile `KeyError`/`IndexError` verir. Bilinmeyen seçenek yalnız `bilinmeyen seçenek:` yazdırır; `retime` uyuşmazsa `UYARI:` basıp timeline sürelerine döner — tam render'dan önce logda ikisini de ara.
+- Hız (GPU'suz 4 çekirdek, 720x1280): ≈ 12–23 sn/kare; 1000 kare ≈ 3,5–6 saat. Cycles çekirdeklerin hepsini kullanır; paralel parça hızlandırmaz, render sürerken aynı makinede ağır iş çalıştırma. Sabit parçaları tek mesh'te birleştir, tekrar eden nesneyi kopyalamak yerine örnekle. Süre fazlaysa sırayla: hacmi kıs (`vol=0`) → `bounces=2` → `samples` düşür → `sub=1`; yine fazlaysa kullanıcıya 2D'yi öner. Zararsız çıktı: `WARNING CUEW initialization failed`.
+- Sınırları kullanıcıya söyle: karakterler oturur (yürüme yok), eller üç sabit biçim, vizem yok (yalnız ağız açıklığı), kumaş/saç simülasyonu ve hareket bulanıklığı yok.
+
+## 8) KALİTE DÖNGÜSÜ, TAM RENDER, KURGU
+1. **Kontak:** tam render'dan önce `shots` ile her çekimden 1 kareyi kendi klasörüne al (`kareler/kontak`; her turdan önce boşalt, `still` karelerini oraya yazma: araç klasördeki bütün görüntüleri alır ve 30'u aşınca çekim atlar), `bash araclar/kontak.sh kareler/kontak kareler/kontak/kontak.jpg` ile tek tabakada birleştir (kareler etiketlidir), bak, düzelt (en çok 3 tur). Bak: yüzler okunuyor mu, konuşan kadrajda mı, ışık durumu notlara uyuyor mu.
+   - Altyazı `shots`/`still` karelerinde yoktur. Yazı karenin altından ≈ 150–250 px yukarıdaki şeridi kaplar (720x1280'de y ≈ 1030–1130; en alttaki 150 px boş kalır); neyi örttüğünü tam render'dan önce bir test karesinde gör (t = o `still` karesinin saniyesi; kare adı motorun yazdığı addır):
+     `t=1.5; ffmpeg -v error -y -loop 1 -framerate 30 -t $(awk "BEGIN{print $t+0.2}") -i kareler/test/<still karesi> -vf "ass=sahne/subs.ass" -ss $t -frames:v 1 kareler/test/altyazili.png`
+   - Kalıntı denetimi (örnekten kopyalanan motor): `grep -n -i -E 'piril|pırıl|nadide|build_can' sahne/sahne*.py sahne/*.json sahne/yonetmen_notlari.md` → brifte bu adlar yoksa çıktı boş olmalı.
+2. **Hareket ve titreme:** bir sabit ve bir hareketli çekimden 30'ar kareyi ayrı bir klasöre `frames` ile al; `$TTS araclar/titreme_olc.py <klasör> <a> <b>` ile ölç. Kabul: `periyodik tepe yok` (çıkış kodu 0). Sabit kameralı, sabit ışıklı çekimde ortalama < %1 (hareketsiz bölgede `bolge=` ile ≈ 0). Karakteri ya da ışığı hareketli çekimde %1–5 ortalama ve faz ortancaları arasında 0,5 puanı aşan fark olağandır; orada yalnız çıkış koduna bak. Faz ortancası farkı (≤ 0,5 puan) yalnız en az 60 geçişlik durağan aralıkta ölçüttür. Tümüyle sabit çekim yoksa en az hareketli geniş planı kullan. Periyodik tepe = kareden kareye yeniden üretilen rastgelelik (titreyen çizgi, kaynayan gürültü); kaynağını bul ve t'nin sürekli fonksiyonuna çevir.
+3. **Tam render:** ses kesinleştikten sonra bir kez al. Her bölüm ve sürüm için AYRI ve boş klasör kullan (`kareler/full_<ad>`): var olan kare içeriğine bakılmadan atlanır, eski kareler videoya karışır. Render ortasında motoru ya da `girdi/` içeriğini değiştirdiysen etkilenen `f_*.jpg` dosyalarını sil. `render_devam.sh` yarım kalan `tmp_*` dosyalarını siler, kaldığı yerden sürdürür, logu `kareler/full_<ad>.log` (parçalıysa `.p1.log`, `.p2.log`) dosyasına ekler, sonda `KARE n/N` basar. Arka planda çalıştır; çıkış kodu 1 = eksik kare var (süre sınırına takıldıysa aynı komutu yeniden ver), 3 = aynı klasöre render zaten sürüyor (sarmalayıcı ya da artakalan motor süreci; bitmesini bekle ya da durdur), 130 = dışarıdan kesildi (`KARE n/N … KESİLDİ` basar; aynı komut sürdürür). Arka plan komutlarına süre sınırı koyan ortamda render'ı sınırın altında kalan dilimlerle al: son kare yerine ara kare numarası ver, bitince aynı komutu sıradaki numarayla yinele.
+4. **Kurgu:** `bash araclar/kurgu.sh kareler/full_<ad> sahne/mix.wav sahne/subs.ass cikti/<ad>.mp4` → H.264 yuv420p + AAC, +faststart, altyazı gömülü; altyazıyı `cikti/<ad>.ass` olarak da kopyalar.
+5. **Doğrulama:** `PY=$TTS bash araclar/dogrula.sh cikti/<ad>.mp4 sahne/retime.json 720x1280` → son satır `ÖZET: GEÇTİ` ya da `ÖZET: KALDI — nedenler`. Ölçtükleri: süre, çözünürlük, kare sayısı, kesme zamanları ↔ retime, siyah ya da donuk kare, ses düzeyi (tepe ≤ −1 dB; ortalama, konuşma oranına göre düzeltilmiş hedefin ± 3 dB'si içinde), ses ↔ ağız verisi korelasyonu (r ≥ 0,75; gecikme 0 ya da ±1 kare).
+   - Elle yorum isteyenler: bilinçli karanlık sahne "siyah kare", hiç hareket olmayan ≥ 1 sn çekim "donuk" diye KALDI verebilir; ani ışık değişimi "retime'da olmayan değişim" uyarısı üretir. Nedeni kontakta doğrula ve raporda açıkla.
+   - Aracın ölçmedikleri: çizilen ağzın kendisi, altyazı harfleri, kadraj. Bitmiş videodan kontak al (`bash araclar/kontak.sh cikti/<ad>.mp4 kareler/kontak_final.jpg`; adım yazılmazsa ≈ 20 kare seçer) ve bak: konuşan karakterin ağzı konuşurken açılıyor mu, altyazıda dile özgü harfler (ç ğ ı ö ş ü) doğru mu.
+6. KALDI çıkan gerçek kusuru düzelt ve yalnızca etkilenen kareleri yeniden al (o `f_*.jpg` dosyalarını sil; aynı `render_devam.sh` komutu eksikleri tamamlar).
+
+## 9) KULLANIMI İDARELİ HARCA
+- Az adım: kısa plan → üretim. Küçük değişiklikte dosyayı baştan yazma, düzenle.
+- Uzun çıktıları dosyaya yönlendir; yalnızca son satırları oku.
+- Kareleri tek tek değil kontak tabakasıyla incele; turda en çok 1–2 görsel.
+- Gerekmedikçe web araması yapma.
+
+## 10) TESLİM
+- `cikti/<ad>.mp4` + `cikti/<ad>.ass` + `cikti/rapor_<ad>.md` (süre, çözünürlük, görüntü motoru, ses motoru ve LİSANS NOTU, doğrulama sonuçları, bilinen kusurlar). XTTS-v2 sesi içeren video yalnızca ticari olmayan kullanım içindir; bunu raporda ve teslim mesajında açıkça yaz. CPML, çıktıyı alan kişiye lisansın da iletilmesini ister: rapora ve teslim mesajına şu satırı koy, kullanıcıya videoyu paylaşırken açıklamaya eklemesini söyle:
+  `Ses: Coqui XTTS-v2 · Coqui Public Model License 1.0.0 (yalnızca ticari olmayan kullanım) · https://tts-hub.github.io/cpml/LICENSE.txt`
+- Biten bölümü arşivle (replik sesleri ve miks dahil: TTS aynı sesi ikinci kez üretmez):
+  `mkdir -p bolumler/bNN/ses; for f in sahne/{timeline.json,retime.json,subs.ass,okunus.json,sesler.json,yonetmen_notlari.md,mix.wav} sahne/sahne*.py; do [ -f "$f" ] && cp -p "$f" bolumler/bNN/; done; if ls ses/line_*.wav >/dev/null 2>&1; then cp -p ses/line_*.wav bolumler/bNN/ses/; fi`
+- `CLAUDE.md`'deki `## Video stüdyosu` bölümünü son hâline getir (kullanıcının öteki içeriğini silme): 1. bölümdeki listenin tamamı + bölüm listesi; hiçbir maddeyi düşürme (yeni bölümün alt ajanları kuralları oradan okur). Sonraki oturum oradan devam etsin.
+
+## YENİ BÖLÜM (dizi devam ediyorsa)
+Aynı motor, aynı karakterler, aynı sesler. Değişen: `timeline.json`, yönetmen notları, `okunus.json` (boşalt), çekim başına poz ve jestler, gerekiyorsa yeni nesne ya da ışık durumu. Önceki bölümlerin konularını ve şakalarını tekrarlama. Önceki bölüm arşivlendiyse başlamadan önce `sahne/retime.json`, `sahne/subs.ass`, `sahne/mix.wav`, `ses/line_*.wav` ve `ses/ham/` içeriğini sil (arşivde durur; eski retime test karelerini yanıltır). Sıra aynı: senarist → (seslendirme ‖ sahne) → kontak → tam render → kurgu-kalite.
+
+## BRİF (doldur; boş bırakılırsa sorulur)
+```
+Konu/diyalog:
+Tür (2D Grease Pencil / 3D Cycles):
+Süre ve format:
+Dil ve altyazı:
+Karakterler / mekân / objeler (yüklüyorum / sen üret):
+Ses (TTS / kendi kaydım / sessiz):
+Ses referansı (varsa: kimin sesi, sahibi izin verdi mi):
+Ticari kullanım (evet/hayır):
+XTTS-v2 CPML lisansı (ticari değilse; kabul ediyorum / etmiyorum):
+```
