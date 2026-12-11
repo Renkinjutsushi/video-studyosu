@@ -45,6 +45,7 @@ apt-get install -y ffmpeg fonts-inter                                    # yoksa
 - `torch` ve `torchaudio` ayrıca yazılır: coqui-tts onları yalnız `cpu`/`cuda` eklerinde ister. `six` de ayrıca yazılır. `[codec]` eki `torchcodec`'i kurar.
 - `transformers` 5'in altında kalmalı; sürüm sabitlemeden kuracaksan `"transformers>=4.57,<5"` yaz.
 - Kurulu öteki sürümler: torchcodec 0.17.0, ctranslate2 4.9.1, av 19.0.2, huggingface-hub 0.36.2, numpy 2.5.5 (ses) / 1.26.4 (Blender; `bpy` `numpy<2` ister).
+- `uv` kurmak için (Debian/Ubuntu): `apt-get install -y pipx && pipx install uv` (test: Ubuntu 24.04, root; uv `~/.local/bin` altına kurulur). `pip install uv` sistem Python'unda PEP 668 yüzünden reddedilir.
 - `uv` yoksa: `python3.12 -m venv ../tts-env && ../tts-env/bin/python -m pip install …` (doğrulanmadı). Sistemde 3.11 ya da 3.12 yoksa `uv` yönetilen Python indirmeye çalışır (github.com; doğrulanmadı, burada sistem Python'ları kullanıldı).
 - apt paketleri kapsayıcı yeniden kurulunca kaybolur: her oturumun başında denetle.
 - Ortam yolları varsayılandan farklıysa proje `CLAUDE.md`'sine yaz.
@@ -92,7 +93,7 @@ bash araclar/ortam_denetle.sh [tts-env yolu=../tts-env] [bpy-env yolu=../bpy-env
 | ffmpeg 6.1.1 (Ubuntu paketi) | GPL v2+ (`--enable-gpl`; `ffmpeg -L`) | Evet (araç olarak) | Derlemeye göre LGPL ya da GPL; `--enable-nonfree` derleme yeniden dağıtılamaz |
 | Inter yazı tipi (`fonts-inter`) | SIL OFL 1.1 ve Apache-2.0 (paketin `copyright` dosyası) | Evet | Altyazıyla videoya gömülür; OFL yazı tipiyle üretilen belgeyi kısıtlamaz |
 | espeak-ng (yalnız kullanıcı taslak ses isterse) | GPL-3.0 (bildirilen; kurulu değil, doğrulanmadı) | Doğrulanırsa evet (araç olarak) | Standart akışta yok |
-| Sahne betikleri (`import bpy`) | Betik başkasına DAĞITILIRSA GPL uyumlu lisans ister (bildirilen: Blender'ın lisans açıklaması; yerelde doğrulanamadı) | — | Üretilen video bundan etkilenmez; bu skill'in örnek motorları ve araçları GPL-3.0-or-later ile gelir (`LICENSE`) |
+| Sahne betikleri (`import bpy`) | Betik başkasına DAĞITILIRSA GPL uyumlu lisans ister (bildirilen: Blender'ın lisans açıklaması; yerelde doğrulanamadı) | — | Üretilen video bundan etkilenmez; bu skill'in örnek motorları ve araçları GPL-3.0-or-later ile gelir (`LICENSE`): onlardan türetilen motor ya da araç paylaşılırsa GPL-3.0 (ya da sonrası) ile paylaşılır; "GPL uyumlu lisans" seçeneği yalnız sıfırdan yazılmış bpy betikleri içindir |
 | Chatterbox Multilingual (PyPI paketi `chatterbox-tts`) | MIT ve Türkçe desteği bildirilen; bu skill'de kurulmadı ve denenmedi | Doğrulanırsa evet | Kurmadan önce model kartından doğrula |
 
 - "Ücretsiz" ile "açık kaynak" aynı şey değil: XTTS-v2 modeli ve `nvidia-*` paketleri ücretsizdir ama açık kaynak değildir. Tabloda olmayan bir araç kuracaksan önce lisansına bak.

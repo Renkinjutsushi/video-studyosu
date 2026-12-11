@@ -32,7 +32,7 @@ EKS_TTS=0; EKS_BPY=0; EKS_XTTS=0; EKS_WS=0; EKS_WM=0
 baslik "Araçlar"
 if [ "$UV" = 1 ]; then tamam "uv $(uv --version 2>/dev/null | awk '{print $2}')"
 elif var python3.12 && var python3.11; then bilgi "uv yok; ortamlar python3.12/python3.11 -m venv + pip ile kurulabilir"
-else uyari "uv yok ve python3.12/python3.11 ikisi birden bulunamadı" "kur: python3 -m pip install uv   (ya da dağıtımının uv paketi)"; fi
+else eksik "uv yok ve python3.12/python3.11 ikisi birden bulunamadı (ortamlar kurulamaz)" "kur: $APT pipx && pipx install uv   (uv ~/.local/bin altına kurulur; PATH'te değilse: export PATH=\"\$HOME/.local/bin:\$PATH\")" "not: uv kurulunca bu betiği yeniden çalıştır; sistemde python3.11 yoksa uv onu kendisi indirmeye çalışır (github.com; doğrulanmadı)"; fi
 
 if var ffmpeg && var ffprobe; then
   tamam "ffmpeg $(ffmpeg -hide_banner -version 2>/dev/null | awk 'NR==1{print $3}') + ffprobe"
