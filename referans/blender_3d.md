@@ -53,7 +53,7 @@ $P prof 2.0 kareler/test             # aynı kare 3 kez (prof.jpg); kare başı 
 | `frac` | 0.55 | `shots`: çekim içi konum (0–1) | — |
 | `dbg` | (boş) | karakter adı (örnekte `can`, `nadide`): önden yüz portresi, düz ışık, DOF kapalı | — |
 
-Varsayılan dışında yalnız `retime`, `w`, `h`, `samples`, `adapt`, `fmt`, `ext`, `frac`, `engine=BLENDER_WORKBENCH` denendi; öbür değerler koddan ve bpy enum listesinden okundu.
+Varsayılan dışında yalnız `retime`, `w`, `h`, `samples`, `adapt`, `dnq`, `dnp`, `bounces`, `volstep`, `fmt`, `ext`, `frac`, `engine=BLENDER_WORKBENCH` denendi (`dnq=HIGH`, `dnp=ACCURATE`, `bounces=2`, `volstep=2`: §5 kalite ölçümü, uyarı çıkmadı); öbür değerler koddan ve bpy enum listesinden okundu.
 Çözünürlük 720x1280 değilse üç yere yazılır: motor komutlarının sonuna `w=<G> h=<Y>`, `dub.py` son argümanı, `dogrula.sh` 3. argümanı.
 
 ## 3. Mimari haritası
@@ -140,7 +140,18 @@ def yerlestir(anahtar, konum, boy=None, yaw=0.0):       # taban merkezi -> konum
 | Diğer | hareket bulanıklığı kapalı, piksel filtresi 1,5, tüm çekirdekler |
 
 - Hacim en pahalı öğedir: yoğunluğu yalnız huzme gereken çekimlerde sıfırdan büyük yap (örnekte disko ve fener).
-- Süre bütçesi (GPU'suz 4 çekirdek, 720x1280): ≈ 12–23 sn/kare; hacimli çekim 20 sn'yi aşabilir. Tüm karelerin ortalaması 20 sn'yi aşarsa sırayla: hacmi kıs (`vol=0` ya da `volstep` büyüt) → `bounces=2` → `samples` düşür → `sub=1`. Finalde çözünürlüğü düşürme.
+- Kalite seçenekleri (kullanıcıya 3D'de tahmini süreyle sorulur; SKILL.md 1. bölüm):
+
+| Seçenek | Ek motor ayarı | Örnek karelerde ort. sn/kare (Standart'a oran) | Tam render ortalaması kestirimi | 30 sn (≈ 900 kare) |
+|---|---|---|---|---|
+| Hızlı | `samples=4` | 14,4 (0,52) | ≈ 10–15 | ≈ 2,5–4 saat |
+| Standart | — | 27,7 (1,00) | 18,8 (ölçüm, 977 kare) – 27,7 | ≈ 5–7 saat |
+| Yüksek | `samples=16 dnq=HIGH dnp=ACCURATE` | 51,6 (1,86) | ≈ 35–52 | ≈ 9–13 saat |
+| (Standart, 1080x1920) | `w=1080 h=1920` | 58,7 (2,12) | ≈ 40–59 | ≈ 10–15 saat |
+| (denenip seçilmeyen) | `samples=4 bounces=2 volstep=2` | 13,5 (0,49) | — | Hızlı'dan yalnız %6 kısa |
+
+  Ölçüm: örnek motor, 720x1280, bütün ışık durumlarından 10 `still` karesi (ilk kare sahne ısınması yüzünden ortalamaya katılmadı), aynı makinede art arda. Kestirim aralığının alt ucu, Standart'ın uzun tam render ortalamasının (18,8 sn/kare) orana göre ölçeklenmesidir; üst ucu bu ölçümün yapıldığı, daha yavaş makinedeki değerdir. Görünüm (karelere bakıldı): Hızlı telefonda Standart'tan zor ayrılır, karanlık düz yüzeylerde hafif leke; Yüksek'te ten ve geçişler daha temiz, hoparlör ızgarası gibi ince doku korunur (fark %100 büyütmede belirgin); 1080x1920 daha keskin ama tane daha görünür. Titreme (Hızlı, çekim 1, kare 0–29): ort %0,06, periyodik tepe yok (aynı karelerde Standart %0,05).
+- Süre bütçesi (Standart, GPU'suz 4 çekirdek, 720x1280): ≈ 19–28 sn/kare; hacimli çekim daha uzun sürer. Seçilen seçeneğin sn/kare üst sınırını (tablo) aşarsan sırayla: hacmi kıs (`vol=0` ya da `volstep` büyüt) → `bounces=2` → `sub=1`. Yine aşıyorsa seçilen kaliteye (`samples`, `dnq`, `dnp`) ve çözünürlüğe dokunma; ölçülen süreyle yöneticiye bildir (kullanıcıya alt seçenek ya da 2D sorulur). Finalde çözünürlüğü düşürme.
 
 ## 6. Titremesizlik
 - Cycles tohumu sabittir (`seed=0`, animasyonlu tohum kapalı): gürültü deseni kareden kareye yeniden zar atılmaz.
@@ -183,13 +194,13 @@ Kabul: `periyodik tepe yok` (çıkış kodu 0). Sabit kameralı, sabit ışıkl�
 ## 8. Tam render
 Tam render'ı yönetici başlatır (arka planda, `render_devam.sh`); kurgu-kalite eksik kareyi tamamlar, kurgular, doğrular.
 ```bash
-bash araclar/render_devam.sh <bpy-env>/bin/python sahne/sahne3d.py sahne/retime.json kareler/full_<ad> 1 retime=sahne/retime.json
+bash araclar/render_devam.sh <bpy-env>/bin/python sahne/sahne3d.py sahne/retime.json kareler/full_<ad> 1 retime=sahne/retime.json [kalite ayarı: §5]
 ```
 - 3. argüman son kare indeksi ya da `retime.json` yolu (`nframes − 1` oradan okunur). 5. argüman parça sayısı; Cycles'ta 1: tek süreç 4 çekirdeği doldurur (ölçüm: ≈%395 CPU, ≈1,1 GB bellek), bölmek hızlandırmaz. Çözünürlük 720x1280 değilse sona `w=<G> h=<Y>` ekle (§2).
 - Bu motorla denendi (180x320, 2 örnek): yarım kalan `tmp_*` silinir, yalnız eksik kareler üretilir (var olanların md5'i değişmez), günlük `kareler/full_<ad>.log` dosyasına EKLENİR, sonda `KARE n/N (<klasör>)` basılır. Çıkış kodu: 0 tamam · 1 eksik kare · 2 hatalı argüman · 3 aynı klasöre render sürüyor (sarmalayıcı ya da artakalan motor) · 130 dışarıdan kesildi. Kod 1'de günlüğün sonuna bak, aynı komutu yeniden ver.
 - Kesilme (INT, TERM, HUP; HUP ve TERM ile denendi): motor da durur, kilit (`kareler/full_<ad>.pid`: sarmalayıcı + motor pid'leri) ve `tmp_*` silinir, `KARE n/N (<klasör>) — KESİLDİ; aynı komut kaldığı yerden sürdürür` basılır; aynı komut kalan kareleri tamamlar. Sarmalayıcı `kill -9` ile ölürse ya da motor elle başlatılmışsa motor çalışmayı sürdürür: aynı komut onu `pgrep` ile bulur, 3 verir ve durdurma komutunu yazar (elle başlatılmış motorla denendi).
 - Elle eşdeğeri: `O=kareler/full_<ad>; mkdir -p $O; rm -f $O/tmp_*; <bpy-env>/bin/python sahne/sahne3d.py -- frames 0 99999 $O retime=sahne/retime.json >> $O.log 2>&1` (kırpma günlükte `son kare 99999 -> 976` diye görünür). Kareler kurgu adımına hazırdır: `-framerate 30 -i kareler/full_<ad>/f_%05d.jpg`.
-- Süre: kare sayısı × 12–23 sn. Örnekte ilk 571 kare 3,0 saat sürdü (ölçüm) → 977 kare ≈ 5,2 saat (kestirim). Arka plan komutunun süre sınırı varsa (ör. 2 saat) aynı komutu yeniden ver; yeniden başlatma yalnız sahne kurulumunu (≈2 sn) tekrarlar. İlerleme: `grep -c '^R ' kareler/full_<ad>.log`. Render sürerken aynı makinede ağır iş çalıştırma.
+- Süre: kare sayısı × seçeneğin sn/kare değeri (§5). Örnekte Standart ile 977 kare 5,1 saat sürdü (ölçüm, ort. 18,8 sn/kare, kare başı 11,8–66,6 sn). Arka plan komutunun süre sınırı varsa (ör. 2 saat) aynı komutu yeniden ver; yeniden başlatma yalnız sahne kurulumunu (≈2 sn) tekrarlar. İlerleme: `grep -c '^R ' kareler/full_<ad>.log`. Render sürerken aynı makinede ağır iş çalıştırma.
 - AYRI çıktı klasörü: her bölüm ve her sürüm için yeni `kareler/full_<ad>`. Var olan `f_*.jpg` içeriğine bakılmadan atlanır; eski bölümün, betiğin eski sürümünün ya da değişmiş `girdi/` içeriğinin kareleri yenileriyle karışır (denemede `girdi/` değişince geçiş karesinde %5 sıçrama). Render ortasında betiği ya da `girdi/`'yi değiştirdiysen etkilenen `f_*.jpg` dosyalarını sil, aynı komutu ver.
 - Sonda kararma ↔ `araclar/dogrula.sh`: örnek, son çekimin son %18'inde pozlamayı kısar (`light_state` içindeki `ev -= 9.0 * …`; 977 karede ≈ kare 960–976). Düşük çözünürlüklü son 60 kareden kurulan videoda ölçüm: yalnız son 6 kare siyah sayıldı (1,80–1,97 sn), donuk kare yok, `ÖZET: GEÇTİ | uyarılar: sonda kararma`. Siyah, videonun son 1,5 saniyesinden önce başlarsa KALDI olur: kararmayı o aralıkta tut. Karanlık çekimler siyah/donuk sayılmıyor: 720x1280 karelerin ilk 599'unda (tam karanlık çekim dahil) `dogrula.sh`'ın süzgeci siyah ya da donuk kare bulmadı; 6 kesmenin 5'ini buldu (iki yanı da disko ışıklı kesme sahne algılamaya takılmadı; `dogrula.sh` bunu uyarı olarak yazar).
 

@@ -144,10 +144,12 @@ bash araclar/ortam_denetle.sh [tts-env yolu=../tts-env] [bpy-env yolu=../bpy-env
 | Whisper medium denetimi | 3 replik 32–35 sn, yükleme dahil (deneme üretimi, makine doluyken) | 9–10 replik ölçülmedi |
 | 2D Grease Pencil, ışıksız (`isik=0`) | tek süreç ≈1,1–1,4 sn/kare; iki paralel süreçte süreç başına ≈2,4 | ≈20–23 dk |
 | 2D Grease Pencil, ışıklı (`isik=1`, standart) | tek süreç ≈2,2–2,5 sn/kare; iki paralel süreçte süreç başına 4,2–4,5 | ≈36–40 dk |
-| 3D Cycles (8 örnek + OIDN) | ≈12–23 sn/kare, tek süreç dört çekirdeği doldurur | ≈3,5–6 saat |
+| 3D Cycles, Hızlı (`samples=4`) | ≈10–15 sn/kare, tek süreç dört çekirdeği doldurur | ≈2,5–4 saat |
+| 3D Cycles, Standart (8 örnek + OIDN) | ≈19–28 sn/kare | ≈5–8 saat |
+| 3D Cycles, Yüksek (`samples=16 dnq=HIGH dnp=ACCURATE`) | ≈35–52 sn/kare | ≈9–14,5 saat |
 | Kurgu (ffmpeg) | ölçülmedi | — |
 
 - 2D ve 3D hızları proje ölçümüdür (`referans/grease_pencil.md`, `referans/blender_3d.md`). Ölçüm: 171 kare / 40 dk ≈ 14 sn/kare ortalama, hacimli çekimlerde ≈22 sn/kare.
-- Toplam: 2D bölüm ≈ 1 saat, 3D bölüm ≈ 4–7 saat (ses + test kareleri + tam render). Tam render'dan önce kullanıcıya süreyi söyle.
+- Toplam: 2D bölüm ≈ 1 saat, 3D bölüm kaliteye göre ≈ 3–15 saat (ses + test kareleri + tam render; 3D seçenekleri `referans/blender_3d.md` §5). Tam render'dan önce kullanıcıya süreyi söyle.
 - Daha az çekirdekte süre uzar (ölçülmedi). 3D render sürerken aynı makinede başka ağır iş çalıştırma.
 - İlk kurulumun süresi ağ hızına bağlıdır (ölçülmedi); kurulu boyut ≈7 GB paket + ≈3,9 GB model.

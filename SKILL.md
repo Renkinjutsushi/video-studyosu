@@ -44,10 +44,19 @@ Komutla verilen brif: $ARGUMENTS
 ## 1) BRİF
 Aşağıdaki BRİF (ya da komutla verilen brif) doluysa soru sorma; eksikleri varsayılanla tamamla, 5–8 satırlık plan yaz ve başla. Boşsa şu soruları TEK mesajda sor:
 
-İstisna — şu iki yanıt varsayılanla tamamlanmaz, "hepsini sen yap" da bunları kapsamaz: (a) ticari kullanım var mı, (b) ticari değilse ve TTS isteniyorsa XTTS-v2'nin CPML lisansını kabul ediyor mu. Brifte ya da CLAUDE.md'de açıkça yazmıyorsa yalnız bu ikisini sor. Yanıt gelene kadar XTTS modelini indirme ve çalıştırma; senaryo ve sahne işleri o sırada sürebilir.
+İstisna — şu yanıtlar varsayılanla tamamlanmaz, "hepsini sen yap" da bunları kapsamaz: (a) ticari kullanım var mı, (b) ticari değilse ve TTS isteniyorsa XTTS-v2'nin CPML lisansını kabul ediyor mu, (c) tür 3D ise kalite seçeneği (aşağıdaki üç seçenek, tahmini render süreleriyle). Brifte ya da CLAUDE.md'de açıkça yazmıyorsa yalnız bunları TEK mesajda sor. (a)–(b) yanıtı gelene kadar XTTS modelini indirme ve çalıştırma; (c) yanıtı gelene kadar tam render başlatma; senaryo, ses ve sahne işleri o sırada sürebilir.
 
 - Konu / senaryo / diyalog (yoksa sen yaz, onay al)
-- Tür: 2D (Grease Pencil) ya da 3D (Cycles). Tür yazılmadıysa 2D (GPU'suz makinede saatler süren render'ı sormadan başlatmamak için); planda bunu ve 3D seçeneğini söyle. Farkı dürüstçe söyle: GPU'suz 4 çekirdekte 30 sn'lik video için tam render 2D ≈ 40 dk, 3D ≈ 3,5–6 saat. 3D görünüm stilize-gerçekçidir (gerçekçi ışık ve malzeme, oyuncak/kukla düzeyinde karakterler; fotogerçekçi insan değil).
+- Tür: 2D (Grease Pencil) ya da 3D (Cycles). Tür yazılmadıysa 2D (GPU'suz makinede saatler süren render'ı sormadan başlatmamak için); planda bunu ve 3D seçeneğini söyle. Farkı dürüstçe söyle: GPU'suz 4 çekirdekte 30 sn'lik video için tam render 2D ≈ 40 dk, 3D kaliteye göre ≈ 2,5–13 saat. 3D görünüm stilize-gerçekçidir (gerçekçi ışık ve malzeme, oyuncak/kukla düzeyinde karakterler; fotogerçekçi insan değil).
+- 3D kalitesi (3D seçildiyse sor; üç seçeneği tahmini süreleriyle, videonun kendi süresine göre hesaplayarak ver: kare ≈ süre (sn) × 30, saat ≈ kare × sn/kare ÷ 3600):
+
+  | Seçenek | Motor ayarı | sn/kare | 30 sn video (≈ 900 kare) | Görünüm |
+  |---|---|---|---|---|
+  | Hızlı | `samples=4` | ≈ 10–15 | ≈ 2,5–4 saat | telefonda Standart'tan ayırt etmesi zor; karanlık düz yüzeylerde hafif leke |
+  | Standart (önerilen) | ek ayar yok (8 örnek) | ≈ 19–28 | ≈ 5–7 saat | dengeli; örnek motorun varsayılanı |
+  | Yüksek | `samples=16 dnq=HIGH dnp=ACCURATE` | ≈ 35–52 | ≈ 9–13 saat | daha temiz ten ve geçişler, ince doku korunur; fark yakından bakınca görülür |
+
+  Standart'ın iki ucu ölçümdür (iki makine: 977 karelik tam render ortalaması 18,8 ve 10 still ortalaması 27,7 sn/kare); Hızlı ve Yüksek'in üst ucu ölçüm, alt ucu Standart'ın tam render ortalamasından oranla kestirimdir (GPU'suz 4 çekirdek, 720x1280, örnek sahne); sahne ağırlığı ve çekirdek sayısı süreyi değiştirir. 1080x1920 Standart'ı ≈ 2,1 kat uzatır (ölçüm; öteki seçeneklerde ölçülmedi). Seçimi CLAUDE.md'ye `3D kalite: <seçenek> (<motor ayarı>)` diye yaz. Sahne hazır olunca seçilen ayarla 3 `still` karesinin süresini ölç (logda `render X s`) ve tahmini yenile; ilk tahminden %30'dan fazla saparsa tam render'dan önce kullanıcıya yeni süreyi söyle.
 - Süre ve format (varsayılan 20–30 sn, 9:16, 720x1280; kare hızı 30 fps sabit; GPU varsa 1080x1920 denenebilir — GPU yolu doğrulanmadı, önce tek kareyle dene)
 - Dil ve altyazı (varsayılan Türkçe; sarı, siyah konturlu, altta)
 - Karakter, mekân, obje: kullanıcı mı yüklüyor, sen mi üretiyorsun?
@@ -57,7 +66,7 @@ Aşağıdaki BRİF (ya da komutla verilen brif) doluysa soru sorma; eksikleri va
 
 Senaryoyu sen yazdıysan replikleri göster ve onay al; kullanıcı "hepsini sen yap" dediyse beklemeden devam et.
 
-Plan yazılır yazılmaz proje kökündeki `CLAUDE.md`'ye `## Video stüdyosu` bölümünü yaz (dosya yoksa oluştur; varsa öteki içeriğe dokunmadan sonuna ekle). Alt ajanlar bu SKILL.md'yi görmez, kuralları oradan okur: DEĞİŞMEZ KURALLAR (aynen), klasör düzeni, ortak sözleşme, ses motoru seçimi, brif özeti, tür ve format, video adı ve kare klasörü, ticari kullanım ve CPML onayı (aynen `CPML: kabul edildi` ya da `CPML: onay YOK`), klon izni varsa `klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`, ortam yolları, karakter–ses eşleşmesi, çalışan komutlar (ilk çalıştıkları anda ekle) ve bir `Durum:` satırı. Bölümün ilk satırı: `Bu proje video-studyosu skill'iyle yürütülür; devam ederken önce onu yükle (/video-studyosu).` Her aşama bitince `Durum:` satırını güncelle (ör. `Durum: ses kesin (retime 286 kare) · tam render sürüyor — sürdürme komutu (aynen): bash araclar/render_devam.sh … kareler/full_<ad> 2 retime=sahne/retime.json <öteki seçenekler> · sıradaki: kurgu-kalite`); oturum yarıda kesilirse sonraki oturum oradan sürdürür, render seçenekleri de kaybolmaz.
+Plan yazılır yazılmaz proje kökündeki `CLAUDE.md`'ye `## Video stüdyosu` bölümünü yaz (dosya yoksa oluştur; varsa öteki içeriğe dokunmadan sonuna ekle). Alt ajanlar bu SKILL.md'yi görmez, kuralları oradan okur: DEĞİŞMEZ KURALLAR (aynen), klasör düzeni, ortak sözleşme, ses motoru seçimi, brif özeti, tür ve format (3D ise `3D kalite:` satırı), video adı ve kare klasörü, ticari kullanım ve CPML onayı (aynen `CPML: kabul edildi` ya da `CPML: onay YOK`), klon izni varsa `klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`, ortam yolları, karakter–ses eşleşmesi, çalışan komutlar (ilk çalıştıkları anda ekle) ve bir `Durum:` satırı. Bölümün ilk satırı: `Bu proje video-studyosu skill'iyle yürütülür; devam ederken önce onu yükle (/video-studyosu).` Her aşama bitince `Durum:` satırını güncelle (ör. `Durum: ses kesin (retime 286 kare) · tam render sürüyor — sürdürme komutu (aynen): bash araclar/render_devam.sh … kareler/full_<ad> 2 retime=sahne/retime.json <öteki seçenekler> · sıradaki: kurgu-kalite`); oturum yarıda kesilirse sonraki oturum oradan sürdürür, render seçenekleri de kaybolmaz.
 
 ## 2) KLASÖR DÜZENİ (proje kökü; `proje_kur.sh` oluşturur)
 ```
@@ -99,7 +108,7 @@ Beş alt ajan tanımı `ajanlar/` içinde; `proje_kur.sh` bunları `.claude/agen
 
 Sıra: **senarist → (seslendirme ‖ sahne-2d ya da sahne-3d) → retime ile kontak denetimi → tam render → kurgu-kalite.**
 - Sen yalnızca yönet: brifi al, ajanlara görev ver, kısa raporlarını oku, kontak tabakasına kendin bak, sonucu kullanıcıya ilet. Tek istisna tam render'dır: süreyi kullanıcıya söyle, `render_devam.sh` komutunu arka planda sen başlat ve izle (alt ajan saatlerce bekleyemez); kareler tamamlanınca kurgu-kalite'yi çağır.
-- Her göreve şunları yaz: brif özeti, tür ve format, ticari kullanım ve lisans onayı, ortam yolları (`TTS`, `BPY`), okunacak referans dosyası ve DEĞİŞMEZ KURALLAR (aynen). Seslendirme görevine ses referansı varsa klon iznini (karakter başına `ses sahibi izin verdi: <karakter> ← <dosya>` ya da `klon izni YOK`); kurgu-kalite görevine video adını, kare klasörünü, tam render komutunu, klon kullanıldıysa izin kaydını (kimin sesi, izni kim verdi) ve öteki ajanların raporlarındaki onarımları, kulakla denetlenecek replikleri, bilinen kusurları da yaz (rapor bunlardan çıkar).
+- Her göreve şunları yaz: brif özeti, tür ve format (3D ise kalite seçeneği ve motor ayarı), ticari kullanım ve lisans onayı, ortam yolları (`TTS`, `BPY`), okunacak referans dosyası ve DEĞİŞMEZ KURALLAR (aynen). Seslendirme görevine ses referansı varsa klon iznini (karakter başına `ses sahibi izin verdi: <karakter> ← <dosya>` ya da `klon izni YOK`); kurgu-kalite görevine video adını, kare klasörünü, tam render komutunu, klon kullanıldıysa izin kaydını (kimin sesi, izni kim verdi) ve öteki ajanların raporlarındaki onarımları, kulakla denetlenecek replikleri, bilinen kusurları da yaz (rapor bunlardan çıkar).
 - Model ve efor ajan dosyalarında yazılıdır: senarist ve seslendirme orta (seslendirme Whisper dökümüne göre çok basamaklı onarım kararı verir), sahne-2d ve sahne-3d en güçlü model (2–3 bin satırlık `bpy` motorunu uyarlar), kurgu-kalite düşük efor (doğrulama çıktısını yorumlar, raporu yazar). Kullanımı kısmak isteyen kullanıcı bunları düşürebilir; düşük modellerle sonuç denenmedi.
 - Sahne ajanı ses bitmeden başlar (timeline tahmini süreleriyle çalışır; `sahne/retime.json` oluşana kadar komutlara `retime=` yazılmaz, yazılırsa motor `UYARI: retime yok` basıp timeline sürelerine döner); ses bitince `retime=sahne/retime.json` ile `shots` kontağını yeniden al ve gerekirse sahne ajanına bir düzeltme turu daha ver.
 - Yeni yazılan ajanlar çoğu zaman oturum yeniden başlayınca görünür. Ajan türü listede yoksa ya da alt ajan aracın hiç yoksa: ilgili `ajanlar/<ad>.md` dosyasını oku ve o rolü genel amaçlı alt ajanla ya da kendin, aynı sırayla yürüt.
@@ -155,18 +164,18 @@ Bilinen dersler:
 ## 7) 3D HATTI — Blender Cycles (ayrıntı: `referans/blender_3d.md`)
 - Başlangıç: `cp ornek/3d_gercekci/sahne3d_gercekci.py sahne/sahne3d.py`. Altyapıyı koru (zamanlama, malzeme kurucular, karakter iskeleti, ışık donanımı, kamera, render ayarları, kipler); karakterleri, mekânı, ışık durumlarını, kameraları ve çekim pozlarını brife göre yeniden yaz.
 - Yüklenen model varsa içe aktar (örnek motor `girdi/{karakterler,objeler,arkaplan}/` içindeki dosyayı yalnız okur ve sahneye olduğu gibi ekler; logda dosya başına `girdi içe aktarıldı:` satırı ve sınır kutusu çıkar): ölçek ve yerleşimi `referans/blender_3d.md` §4'teki `yerlestir` kalıbıyla düzelt, prosedürel karşılığını kurma. Rigli modelde hazır aksiyon varsa onu kullan (dosyadaki animasyon Blender karesi = video karesi olarak oynar); sese ve retime'a bağlamak için kodu sen yaz, örnek motorun poz sistemi dış iskeleti sürmez. Model yoksa prosedürel üret: pürüzsüz gövde, kök > omurga > baş pivotu; ayrı göz, göz kapağı, kaş, ağız; kollar iki kemikli IK; prosedürel PBR malzemeler (SSS'li cilt, kumaş, ahşap, metal, cam). Hiçbir varlık indirme.
-- **Kalite standardı (varsayılanlar):** Cycles CPU + OIDN, 8 örnek + adaptif örnekleme, SABİT tohum, AgX; fiziksel ışıklar (tavan, lamba, pencere, emissive), yumuşak gölge, yakın planda alan derinliği, bloom, hafif vinyet ve tane; hacimsel huzme yalnızca gereken çekimlerde. Işık tasarımı yönetmen notlarında çekim çekim yazılır; ışık değişimi t'nin sürekli fonksiyonudur.
+- **Kalite standardı (varsayılanlar = Standart seçeneği; Hızlı ve Yüksek yalnız örnek sayısını ve gürültü giderme ayarını değiştirir, 1. bölümdeki tablo):** Cycles CPU + OIDN, 8 örnek + adaptif örnekleme, SABİT tohum, AgX; fiziksel ışıklar (tavan, lamba, pencere, emissive), yumuşak gölge, yakın planda alan derinliği, bloom, hafif vinyet ve tane; hacimsel huzme yalnızca gereken çekimlerde. Işık tasarımı yönetmen notlarında çekim çekim yazılır; ışık değişimi t'nin sürekli fonksiyonudur.
 - Neden Cycles: ekran kartsız makinede Eevee yazılım OpenGL ile çalışır; ölçümde 4 kat yavaş ve sekme ışıksız çıktı. Taslak = düşük çözünürlüklü, az örnekli Cycles (yalnız kadraj, poz, ışık yönü için; görünüm kararını tam ayarlı `still` ile ver).
 - Kamera: geniş açılış + konuşana yakın plan; 2–3 saniyede bir kesme. Canlılık: göz kırpma, konuşana bakış, baş ve el jestleri, nefes, hareketli çevre.
 - Komutlar:
   ```bash
   $BPY sahne/sahne3d.py -- shots kareler/kontak retime=sahne/retime.json w=360 h=640 samples=4 # taslak kontak (kendi klasörüne)
-  $BPY sahne/sahne3d.py -- still 2.0 kareler/test retime=sahne/retime.json                      # tam kalite tek kare
+  $BPY sahne/sahne3d.py -- still 2.0 kareler/test retime=sahne/retime.json [kalite ayarı]       # seçilen kalitede tek kare
   $BPY sahne/sahne3d.py -- still 2.0 kareler/test dbg=<karakter> ext=_dbg                       # yüz portresi (düz ışık) → t_002.00_dbg.jpg
-  bash araclar/render_devam.sh $BPY sahne/sahne3d.py sahne/retime.json kareler/full_<ad> 1 retime=sahne/retime.json [w=<G> h=<Y>]    # tam render, TEK süreç
+  bash araclar/render_devam.sh $BPY sahne/sahne3d.py sahne/retime.json kareler/full_<ad> 1 retime=sahne/retime.json [kalite ayarı] [w=<G> h=<Y>]    # tam render, TEK süreç
   ```
 - Uyarlama tuzakları: konuşan adları ve çekim indeksleri örnek motorda sabittir (`apply()`, `light_state()`, karakter işlevleri); içerik işlevleri yeniden yazılmadan başka timeline ile `KeyError`/`IndexError` verir. Bilinmeyen seçenek yalnız `bilinmeyen seçenek:` yazdırır; `retime` uyuşmazsa `UYARI:` basıp timeline sürelerine döner — tam render'dan önce logda ikisini de ara.
-- Hız (GPU'suz 4 çekirdek, 720x1280): ≈ 12–23 sn/kare; 1000 kare ≈ 3,5–6 saat. Cycles çekirdeklerin hepsini kullanır; paralel parça hızlandırmaz, render sürerken aynı makinede ağır iş çalıştırma. Sabit parçaları tek mesh'te birleştir, tekrar eden nesneyi kopyalamak yerine örnekle. Süre fazlaysa sırayla: hacmi kıs (`vol=0`) → `bounces=2` → `samples` düşür → `sub=1`; yine fazlaysa kullanıcıya 2D'yi öner. Zararsız çıktı: `WARNING CUEW initialization failed`.
+- Hız (GPU'suz 4 çekirdek, 720x1280): seçeneğe göre 1. bölümdeki tablo (Standart ≈ 19–28 sn/kare). Cycles çekirdeklerin hepsini kullanır; paralel parça hızlandırmaz, render sürerken aynı makinede ağır iş çalıştırma. Sabit parçaları tek mesh'te birleştir, tekrar eden nesneyi kopyalamak yerine örnekle. Süre fazlaysa sırayla: hacmi kıs (`vol=0`) → `bounces=2` → `sub=1`; seçilen kaliteye (`samples`, `dnq`, `dnp`) ve çözünürlüğe sormadan dokunma. Yine fazlaysa kullanıcıya ölçülen yeni süreyi söyle ve bir alt kalite seçeneğini ya da 2D'yi sor. Zararsız çıktı: `WARNING CUEW initialization failed`.
 - Sınırları kullanıcıya söyle: karakterler oturur (yürüme yok), eller üç sabit biçim, vizem yok (yalnız ağız açıklığı), kumaş/saç simülasyonu ve hareket bulanıklığı yok.
 
 ## 8) KALİTE DÖNGÜSÜ, TAM RENDER, KURGU
@@ -202,6 +211,7 @@ Aynı motor, aynı karakterler, aynı sesler. Değişen: `timeline.json`, yönet
 ```
 Konu/diyalog:
 Tür (2D Grease Pencil / 3D Cycles):
+3D kalite (3D ise; Hızlı / Standart / Yüksek):
 Süre ve format:
 Dil ve altyazı:
 Karakterler / mekân / objeler (yüklüyorum / sen üret):
