@@ -1,16 +1,16 @@
 ---
 name: video-studyosu
-description: Kodla kısa animasyon video üreten stüdyo. Brifi alır; senaryo → XTTS-v2 seslendirme → Blender (2D için Grease Pencil, 3D için Cycles) → ffmpeg ile altyazılı MP4 teslim eder; tamamı ücretsiz araçlarla ve bu makinede (bulut servisi ya da API anahtarı yok). Kullanıcı animasyon video, skeç, kısa video (reels/shorts), çizgi film bölümü ya da var olan dizinin yeni bölümünü istediğinde ve yarım kalmış bir video işi sürdürülürken kullan.
-argument-hint: "[brif: konu, 2D/3D, süre, dil, ses, ticari kullanım]"
+description: Kodla kısa animasyon video üreten stüdyo. Brifi alır; senaryo → VoxCPM2 seslendirme → Blender (2D için Grease Pencil, 3D için Cycles) → ffmpeg ile altyazılı MP4 teslim eder; tamamı ücretsiz araçlarla ve bu makinede (bulut servisi ya da API anahtarı yok). Kullanıcı animasyon video, skeç, kısa video (reels/shorts), çizgi film bölümü ya da var olan dizinin yeni bölümünü istediğinde ve yarım kalmış bir video işi sürdürülürken kullan.
+argument-hint: "[brif: konu, 2D/3D, süre, dil, ses]"
 ---
 
 # VİDEO STÜDYOSU
 
-Bu oturumda kodla animasyon video üreten bir stüdyo gibi çalış. Hedef: brifi alıp bitmiş MP4'ü (görüntü + ses + altyazı) bu makinede, ücretsiz araçlarla teslim etmek. Araçlar açık kaynaktır; istisnalar: ses modeli XTTS-v2 (ücretsiz; lisansı CPML yalnızca ticari olmayan kullanıma izin verir) ve `torch` ile gelen, CPU'da kullanılmayan `nvidia-*` kitaplıkları (ücretsiz, özel lisanslı; tablo: `referans/kurulum.md` §4).
+Bu oturumda kodla animasyon video üreten bir stüdyo gibi çalış. Hedef: brifi alıp bitmiş MP4'ü (görüntü + ses + altyazı) bu makinede, ücretsiz araçlarla teslim etmek. Araçlar açık kaynaktır (ses modeli VoxCPM2: Apache-2.0, ticari kullanım serbest); istisnalar: `torch` ile gelen, CPU'da kullanılmayan `nvidia-*` kitaplıkları (ücretsiz, özel lisanslı) ve yalnız kullanıcı isterse kullanılan öteki ses modeli XTTS-v2 (ücretsiz; lisansı CPML yalnızca ticari olmayan kullanıma izin verir). Tablo: `referans/kurulum.md` §4.
 
 Standart hat (başka motor önermeden bunu kullan):
 - Görüntü: Blender, Python modülü olarak (`bpy`). **2D = Grease Pencil** (mürekkep çizgili kesme-kâğıt rig, ışık katmanı açık, çizgi titremesi kapalı). **3D = Cycles** (gerçekçi ışık, OIDN gürültü giderme).
-- Ses: **Coqui XTTS-v2** (hazır sesler) + Whisper ile denetim. Kurgu: ffmpeg.
+- Ses: **VoxCPM2** (her karakterin sesi metin tarifinden tasarlanır) + Whisper ile denetim. Kullanıcı isterse XTTS-v2 (hazır sesler; yalnız ticari olmayan iş ve CPML onayıyla). Kurgu: ffmpeg.
 
 "Skill kökü" = bu SKILL.md'nin bulunduğu klasör. İçinde: `araclar/` (hazır betikler), `ajanlar/` (alt ajan tanımları), `referans/` (ayrıntılı belgeler), `ornek/` (çalışan iki örnek motor; içeriği için `ornek/OKU.md`). "Proje kökü" = kullanıcının çalışma klasörü.
 
@@ -18,11 +18,11 @@ Komutla verilen brif: $ARGUMENTS
 
 ## DEĞİŞMEZ KURALLAR
 - Paralı servis, API anahtarı isteyen servis ya da bulut üretim aracı kullanma. Şirket kullanımında ücret isteyen lisanslı araçları da kullanma; kurmadan önce lisansa bak.
-- Gerçek bir kişinin sesini o kişinin açık izni olmadan klonlama. Telifli karakter, marka, logo üretme; özgün tasarla.
+- Gerçek bir kişinin sesini o kişinin açık izni olmadan klonlama; ses tarifine gerçek ya da ünlü kişi adı yazma. Telifli karakter, marka, logo üretme; özgün tasarla.
 - Kullanıcının yüklediği dosyaları (`girdi/`) değiştirme; kopyası üzerinde çalış.
 - Bir indirme ya da site engellenirse hangi adresin engellendiğini söyle ve dur; dolanma yolu deneme.
 - Uzun süren adımlardan (büyük indirme, tam render) önce tek cümleyle haber ver.
-- XTTS-v2'yi yalnızca kullanıcı CPML lisansını (yalnızca ticari olmayan kullanım) bu proje için açıkça kabul ettikten sonra çalıştır; onay yoksa `COQUI_TOS_AGREED=1` yazma. Ticari işte XTTS-v2 yok.
+- XTTS-v2 varsayılan değildir: yalnızca kullanıcı isterse, iş ticari değilse ve kullanıcı CPML lisansını (yalnızca ticari olmayan kullanım) bu proje için açıkça kabul ettiyse çalıştır; onay yoksa `COQUI_TOS_AGREED=1` yazma. Ticari işte XTTS-v2 yok.
 - `ornek/` içindeki karakterler ve senaryolar yalnızca teknik örnektir; kullanıcının videosunda onları kullanma, brife göre özgün karakter ve mekân tasarla.
 
 ## 0) HAZIRLIK (proje başına bir kez)
@@ -30,21 +30,22 @@ Komutla verilen brif: $ARGUMENTS
 2. Proje iskeletini kur (var olan dosyanın üzerine yazmaz):
    ```bash
    bash <skill kökü>/araclar/proje_kur.sh .        # klasörler + araclar/ referans/ ornek/ + .claude/agents/ (git deposuysa .gitignore'a kareler/ ve ses/ham/ ekler)
+   # Var olan projede çıktıdaki "NOT:" satırı skill'dekinden farklı kopyaları sayar (skill güncellenmiştir): projede elle değiştirmediğin araç, referans ve ajan kopyalarını silip betiği yeniden çalıştır
    ```
 3. Ortamı denetle (her yeni oturumda ve yeni kapsayıcıda ilk iş; ≈ 6 sn, hiçbir şey kurmaz):
    ```bash
    bash araclar/ortam_denetle.sh ../tts-env ../bpy-env      # satırlar: TAMAM | EKSİK (+ kur: komutu) | UYARI | BİLGİ
    ```
    Yalnızca EKSİK satırlarının altındaki `kur:` komutlarını çalıştır, sonra yeniden denetle. Ayrıntı, lisans tablosu ve sorun → çözüm listesi: `referans/kurulum.md`.
-   - Ortamlar proje kökünün YANINDA durur (depo içine kurma): `TTS=../tts-env/bin/python` (Python 3.12: coqui-tts, torch, faster-whisper) ve `BPY=../bpy-env/bin/python` (Python 3.11: bpy, numpy). Kullanıcı başka yol verdiyse onu kullan ve CLAUDE.md'ye yaz. Aşağıdaki komutlarda `$TTS` ve `$BPY` bunlardır.
-   - Sıfırdan kurulum ≈ 11 GB yer tutar (en az 15 GB boş disk iste) ve ilk çalıştırmada ≈ 3,9 GB model iner (XTTS-v2 1,9 GB; Whisper small 0,5 GB + medium 1,5 GB). Kurulumdan ve indirmeden önce tek cümleyle haber ver. GPU gerekmez. Brif boşsa soruları kurulumu başlatmadan önce sor; kurulum kullanıcı yanıtlarken sürebilir.
+   - Ortamlar proje kökünün YANINDA durur (depo içine kurma): `TTS=../tts-env/bin/python` (Python 3.12: voxcpm, coqui-tts, torch, faster-whisper) ve `BPY=../bpy-env/bin/python` (Python 3.11: bpy, numpy). Kullanıcı başka yol verdiyse onu kullan ve CLAUDE.md'ye yaz. Aşağıdaki komutlarda `$TTS` ve `$BPY` bunlardır.
+   - Sıfırdan kurulum ≈ 15 GB yer tutar (en az 20 GB boş disk iste) ve ilk çalıştırmada ≈ 7 GB model iner (VoxCPM2 5,0 GB; Whisper small 0,5 GB + medium 1,5 GB). Kurulumdan ve indirmeden önce tek cümleyle haber ver. GPU gerekmez; VoxCPM2 ≈ 9–12 GB RAM kullanır (16 GB'lık makinede ölçüldü; denetim 14 GiB altında UYARI verir). Brif boşsa soruları kurulumu başlatmadan önce sor; kurulum kullanıcı yanıtlarken sürebilir.
    - Kısıtlı ağlı ortamda PyPI ve Hugging Face adresleri izinli olmalı (liste: `referans/kurulum.md` §5). Engellenirse adresi bildir ve dur.
    - `bpy` tekerleği kurulamıyorsa ve sistemde Blender varsa motorlar `blender -b -P sahne/<motor>.py -- <kip> …` ile de çalışır (argümanları `--` sonrasından okurlar; bu yol denenmedi).
 
 ## 1) BRİF
 Aşağıdaki BRİF (ya da komutla verilen brif) doluysa soru sorma; eksikleri varsayılanla tamamla, 5–8 satırlık plan yaz ve başla. Boşsa şu soruları TEK mesajda sor:
 
-İstisna — şu yanıtlar varsayılanla tamamlanmaz, "hepsini sen yap" da bunları kapsamaz: (a) ticari kullanım var mı, (b) ticari değilse ve TTS isteniyorsa XTTS-v2'nin CPML lisansını kabul ediyor mu, (c) tür 3D ise kalite seçeneği (aşağıdaki üç seçenek, tahmini render süreleriyle). Brifte ya da CLAUDE.md'de açıkça yazmıyorsa yalnız bunları TEK mesajda sor. (a)–(b) yanıtı gelene kadar XTTS modelini indirme ve çalıştırma; (c) yanıtı gelene kadar tam render başlatma; senaryo, ses ve sahne işleri o sırada sürebilir.
+İstisna — şu yanıtlar varsayılanla tamamlanmaz, "hepsini sen yap" da bunları kapsamaz: (a) tür 3D ise kalite seçeneği (aşağıdaki üç seçenek, tahmini render süreleriyle), (b) kullanıcı XTTS-v2 istediyse: iş ticari mi ve XTTS-v2'nin CPML lisansını kabul ediyor mu. Brifte ya da CLAUDE.md'de açıkça yazmıyorsa yalnız bunları TEK mesajda sor. (a) yanıtı gelene kadar tam render başlatma; (b) yanıtı gelene kadar XTTS modelini indirme ve çalıştırma; senaryo, ses (VoxCPM2) ve sahne işleri o sırada sürebilir. Varsayılan motor VoxCPM2 için lisans sorusu sorma (Apache-2.0; ticari iş dahil).
 
 - Konu / senaryo / diyalog (yoksa sen yaz, onay al)
 - Tür: 2D (Grease Pencil) ya da 3D (Cycles). Tür yazılmadıysa 2D (GPU'suz makinede saatler süren render'ı sormadan başlatmamak için); planda bunu ve 3D seçeneğini söyle. Farkı dürüstçe söyle: GPU'suz 4 çekirdekte 30 sn'lik video için tam render 2D ≈ 40 dk, 3D kaliteye göre ≈ 2,5–13 saat. 3D görünüm stilize-gerçekçidir (gerçekçi ışık ve malzeme, oyuncak/kukla düzeyinde karakterler; fotogerçekçi insan değil).
@@ -60,18 +61,18 @@ Aşağıdaki BRİF (ya da komutla verilen brif) doluysa soru sorma; eksikleri va
 - Süre ve format (varsayılan 20–30 sn, 9:16, 720x1280; kare hızı 30 fps sabit; GPU varsa 1080x1920 denenebilir — GPU yolu doğrulanmadı, önce tek kareyle dene)
 - Dil ve altyazı (varsayılan Türkçe; sarı, siyah konturlu, altta)
 - Karakter, mekân, obje: kullanıcı mı yüklüyor, sen mi üretiyorsun?
-- Ses: TTS ile üret / kullanıcı kendi kaydını yükler / sessiz. Ses referansı yüklediyse: kayıttaki ses kimin, sahibi klonlanmasına açıkça izin verdi mi? Sessiz = konuşmasız video: her çekimde konuşan ve metin `null` (altyazı çıkmaz, ağız oynamaz); TTS ve CPML sorusu atlanır, `dub.py` yine çalışır (retime ve miksi üretir). Altyazılı ama sessiz diyalog bu araçlarla yapılamaz (`dub.py` her metinli çekim için ses ister): istenirse söyle; TTS, kendi kaydı ya da konuşmasız sürüm seçtir.
-- Ticari kullanım var mı? (ses modelinin lisansını belirler. Ticari = doğrudan ya da dolaylı gelir: reklam, satış, müşteri ya da şirket işi, sponsorlu içerik, para kazanan kanal)
-- Ticari değilse ve TTS isteniyorsa: XTTS-v2'nin CPML lisansını (yalnızca ticari olmayan kullanım; metni: https://tts-hub.github.io/cpml/LICENSE.txt) kabul ediyor mu? Soruda bağlantıyı da ver. Kabul etmezse XTTS'i çalıştırma; seçenekler 5. bölümde.
+- Ses: TTS ile üret (varsayılan motor VoxCPM2; karakter sesleri tariften tasarlanır — kullanıcı karakter başına ses tarifi vermek ister mi: yaş, cinsiyet, tını, tempo; vermezse karaktere göre sen yaz) / kullanıcı kendi kaydını yükler / sessiz. Ses referansı yüklediyse: kayıttaki ses kimin, sahibi klonlanmasına açıkça izin verdi mi? Sessiz = konuşmasız video: her çekimde konuşan ve metin `null` (altyazı çıkmaz, ağız oynamaz); TTS atlanır, `dub.py` yine çalışır (retime ve miksi üretir). Altyazılı ama sessiz diyalog bu araçlarla yapılamaz (`dub.py` her metinli çekim için ses ister): istenirse söyle; TTS, kendi kaydı ya da konuşmasız sürüm seçtir.
+- Yalnız kullanıcı XTTS-v2 istediyse (ya da dizi XTTS-v2 sesleriyle sürüyorsa): ticari kullanım var mı? (Ticari = doğrudan ya da dolaylı gelir: reklam, satış, müşteri ya da şirket işi, sponsorlu içerik, para kazanan kanal.) Ticari değilse XTTS-v2'nin CPML lisansını (yalnızca ticari olmayan kullanım; metni: https://tts-hub.github.io/cpml/LICENSE.txt) kabul ediyor mu? Soruda bağlantıyı da ver. Ticariyse ya da kabul etmezse XTTS'i çalıştırma; VoxCPM2 ile sürdür.
 
 Senaryoyu sen yazdıysan replikleri göster ve onay al; kullanıcı "hepsini sen yap" dediyse beklemeden devam et.
 
-Plan yazılır yazılmaz proje kökündeki `CLAUDE.md`'ye `## Video stüdyosu` bölümünü yaz (dosya yoksa oluştur; varsa öteki içeriğe dokunmadan sonuna ekle). Alt ajanlar bu SKILL.md'yi görmez, kuralları oradan okur: DEĞİŞMEZ KURALLAR (aynen), klasör düzeni, ortak sözleşme, ses motoru seçimi, brif özeti, tür ve format (3D ise `3D kalite:` satırı), video adı ve kare klasörü, ticari kullanım ve CPML onayı (aynen `CPML: kabul edildi` ya da `CPML: onay YOK`), klon izni varsa `klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`, ortam yolları, karakter–ses eşleşmesi, çalışan komutlar (ilk çalıştıkları anda ekle) ve bir `Durum:` satırı. Bölümün ilk satırı: `Bu proje video-studyosu skill'iyle yürütülür; devam ederken önce onu yükle (/video-studyosu).` Her aşama bitince `Durum:` satırını güncelle (ör. `Durum: ses kesin (retime 286 kare) · tam render sürüyor — sürdürme komutu (aynen): bash araclar/render_devam.sh … kareler/full_<ad> 2 retime=sahne/retime.json <öteki seçenekler> · sıradaki: kurgu-kalite`); oturum yarıda kesilirse sonraki oturum oradan sürdürür, render seçenekleri de kaybolmaz.
+Plan yazılır yazılmaz proje kökündeki `CLAUDE.md`'ye `## Video stüdyosu` bölümünü yaz (dosya yoksa oluştur; varsa öteki içeriğe dokunmadan sonuna ekle). Alt ajanlar bu SKILL.md'yi görmez, kuralları oradan okur: DEĞİŞMEZ KURALLAR (aynen), klasör düzeni, ortak sözleşme, ses motoru seçimi (aynen `Ses motoru: VoxCPM2` ya da `Ses motoru: XTTS-v2`), brif özeti, tür ve format (3D ise `3D kalite:` satırı), video adı ve kare klasörü, XTTS-v2 seçildiyse ticari kullanım ve CPML onayı (aynen `CPML: kabul edildi` ya da `CPML: onay YOK`), klon izni varsa `klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`, ortam yolları, karakter–ses eşleşmesi (VoxCPM2: karakter → tarif ve `sahne/sesler/<karakter>.wav`), çalışan komutlar (ilk çalıştıkları anda ekle) ve bir `Durum:` satırı. Bölümün ilk satırı: `Bu proje video-studyosu skill'iyle yürütülür; devam ederken önce onu yükle (/video-studyosu).` Her aşama bitince `Durum:` satırını güncelle (ör. `Durum: ses kesin (retime 286 kare) · tam render sürüyor — sürdürme komutu (aynen): bash araclar/render_devam.sh … kareler/full_<ad> 2 retime=sahne/retime.json <öteki seçenekler> · sıradaki: kurgu-kalite`); oturum yarıda kesilirse sonraki oturum oradan sürdürür, render seçenekleri de kaybolmaz.
 
 ## 2) KLASÖR DÜZENİ (proje kökü; `proje_kur.sh` oluşturur)
 ```
 girdi/karakterler  girdi/arkaplan  girdi/objeler  girdi/ses   ← kullanıcının yükledikleri (dokunma)
 sahne/     timeline.json, yonetmen_notlari.md, sesler.json, okunus.json, sahne motoru, retime.json, subs.ass, mix.wav
+sahne/sesler/  <karakter>.wav + .json = tasarlanmış karakter sesleri (VoxCPM2; dizi boyunca SİLME)
 ses/       line_N.wav (son hâli) · ses/ham/ (TTS denemeleri)
 kareler/   test ve tam render kareleri (git dışı)
 cikti/     <ad>.mp4, <ad>.ass, rapor_<ad>.md
@@ -80,12 +81,12 @@ bolumler/bNN/              ← biten bölümün arşivi (timeline, retime, subs,
 ```
 - `girdi/` içinde dosya varsa onu kullan; eksik olanı sen üret. Seçilen türün kullanamadığı dosyayı (3D'de görsel, 2D'de 3D model, tanınmayan uzantı) sessizce atlama: planda hangisinin neden kullanılmadığını söyle. 3D'de yüklenen görsel doku olarak kullanılmaz; tasarım referansı say (renk, saç, giysi, oran) ve bunu bildir. Tür yazılmadıysa ve `girdi/` içinde yalnız 3D model varsa 2D'ye geçmeden önce sor.
 - Kabul edilenler — 3D: .glb .gltf .fbx .obj .blend | 2D: .png .svg .jpg .webp | ses: .wav .mp3 .m4a
-- `girdi/ses/line_1.wav`, `line_2.wav`… (N = replik numarası) varsa TTS çalıştırma, replik sesi olarak bunları kullan; CPML sorusu da gerekmez. Metin kayıttan gelir: kullanıcı diyaloğu vermediyse `$TTS -I araclar/asr_kontrol.py girdi/ses model=medium` ile dök ve onaylat (araç yalnız `line_N.wav` okur: mp3/m4a ise önce `referans/ses.md` 1. bölümdeki ffmpeg komutuyla `ses/line_N.wav`'a çevir, dökümü `ses` klasöründen al); senariste "replik metni ve sayısı kayıtla aynı kalır" de. Kopyaları `ses/` altına alınca `asr_kontrol.py ses sahne/timeline.json model=medium` ile altyazı ↔ kayıt uyumunu denetle; FARK'ta kaydı değil altyazıyı düzelt ya da sor. Kayıt henüz yoksa senaryoyu onaylat, replikleri dosya adlarıyla (line_1.wav = 1. replik …) kullanıcıya ver; kayıtlar gelene kadar yalnız sahne işini yürüt.
+- `girdi/ses/line_1.wav`, `line_2.wav`… (N = replik numarası) varsa TTS çalıştırma, replik sesi olarak bunları kullan. Metin kayıttan gelir: kullanıcı diyaloğu vermediyse `$TTS -I araclar/asr_kontrol.py girdi/ses model=medium` ile dök ve onaylat (araç yalnız `line_N.wav` okur: mp3/m4a ise önce `referans/ses.md` 1. bölümdeki ffmpeg komutuyla `ses/line_N.wav`'a çevir, dökümü `ses` klasöründen al); senariste "replik metni ve sayısı kayıtla aynı kalır" de. Kopyaları `ses/` altına alınca `asr_kontrol.py ses sahne/timeline.json model=medium` ile altyazı ↔ kayıt uyumunu denetle; FARK'ta kaydı değil altyazıyı düzelt ya da sor. Kayıt henüz yoksa senaryoyu onaylat, replikleri dosya adlarıyla (line_1.wav = 1. replik …) kullanıcıya ver; kayıtlar gelene kadar yalnız sahne işini yürüt.
 - `girdi/ses/referans_<karakter>.wav` varsa o karakterin sesi için referans olabilir; dosyanın orada durması izin sayılmaz, önce sor (5. bölüm, "Referans kaydıyla klonlama").
 
 ## 3) ORTAK SÖZLEŞME (2D ve 3D aynı dosyaları kullanır)
 - `sahne/timeline.json` → `{"fps":30,"lang":"tr","shots":[[başlangıç, bitiş, kamera, konuşan, metin, konuşma_başı, konuşma_sonu], …]}`. Konuşmasız çekimde konuşan ve metin `null`.
-- `ses/line_N.wav` → N. repliğin sesi: N = timeline'da metni dolu N. çekim (1'den başlar; konuşmasız çekimler sayılmaz). `okunus.json` anahtarı ve araçlardaki replik numaraları (`xtts_secmeli.py` satırlar, `asr_kontrol.py satir=`) bu numaradır.
+- `ses/line_N.wav` → N. repliğin sesi: N = timeline'da metni dolu N. çekim (1'den başlar; konuşmasız çekimler sayılmaz). `okunus.json` anahtarı ve araçlardaki replik numaraları (`voxcpm_secmeli.py` ve `xtts_secmeli.py` satırlar, `asr_kontrol.py satir=`) bu numaradır.
 - `araclar/dub.py` (timeline + sesler) şunları üretir:
   - `retime.json` = çekimler gerçek ses sürelerine göre yeniden zamanlanır + her replik için kare kare ağız açıklığı (0–1; ses dalgasının RMS zarfı). Şema: `{fps, nframes, total, shots:[{n0,na,nb,n1}] (saniye), mouth:{"<0'dan başlayan çekim indeksi>":[…]}}`
   - `subs.ass` = altyazı · `mix.wav` = replikler doğru zamanda (+ istenirse çok hafif ortam sesi)
@@ -101,34 +102,37 @@ Beş alt ajan tanımı `ajanlar/` içinde; `proje_kur.sh` bunları `.claude/agen
 | Ajan | İş | Çıktı |
 |---|---|---|
 | senarist | senaryo, çekim listesi, yönetmen notları | `sahne/timeline.json`, `sahne/yonetmen_notlari.md` |
-| seslendirme | XTTS + Whisper denetimi + onarım + dublaj | `ses/line_N.wav`, `sahne/retime.json`, `subs.ass`, `mix.wav` |
+| seslendirme | VoxCPM2 (ya da XTTS-v2) + Whisper denetimi + onarım + dublaj | `ses/line_N.wav`, `sahne/retime.json`, `subs.ass`, `mix.wav` |
 | sahne-2d | Grease Pencil motoru + test kareleri | `sahne/sahne_gp.py` |
 | sahne-3d | Cycles motoru + test kareleri | `sahne/sahne3d.py` |
 | kurgu-kalite | eksik karelerin tamamlanması, kurgu, doğrulama, rapor | `cikti/<ad>.mp4`, `cikti/rapor_<ad>.md` |
 
 Sıra: **senarist → (seslendirme ‖ sahne-2d ya da sahne-3d) → retime ile kontak denetimi → tam render → kurgu-kalite.**
 - Sen yalnızca yönet: brifi al, ajanlara görev ver, kısa raporlarını oku, kontak tabakasına kendin bak, sonucu kullanıcıya ilet. Tek istisna tam render'dır: süreyi kullanıcıya söyle, `render_devam.sh` komutunu arka planda sen başlat ve izle (alt ajan saatlerce bekleyemez); kareler tamamlanınca kurgu-kalite'yi çağır.
-- Her göreve şunları yaz: brif özeti, tür ve format (3D ise kalite seçeneği ve motor ayarı), ticari kullanım ve lisans onayı, ortam yolları (`TTS`, `BPY`), okunacak referans dosyası ve DEĞİŞMEZ KURALLAR (aynen). Seslendirme görevine ses referansı varsa klon iznini (karakter başına `ses sahibi izin verdi: <karakter> ← <dosya>` ya da `klon izni YOK`); kurgu-kalite görevine video adını, kare klasörünü, tam render komutunu, klon kullanıldıysa izin kaydını (kimin sesi, izni kim verdi) ve öteki ajanların raporlarındaki onarımları, kulakla denetlenecek replikleri, bilinen kusurları da yaz (rapor bunlardan çıkar).
+- Her göreve şunları yaz: brif özeti, tür ve format (3D ise kalite seçeneği ve motor ayarı), ses motoru (XTTS-v2 ise ticari kullanım ve CPML onayı), ortam yolları (`TTS`, `BPY`), okunacak referans dosyası ve DEĞİŞMEZ KURALLAR (aynen). Seslendirme görevine ses referansı varsa klon iznini (karakter başına `ses sahibi izin verdi: <karakter> ← <dosya>` ya da `klon izni YOK`); kurgu-kalite görevine video adını, kare klasörünü, tam render komutunu, klon kullanıldıysa izin kaydını (kimin sesi, izni kim verdi) ve öteki ajanların raporlarındaki onarımları, kulakla denetlenecek replikleri, bilinen kusurları da yaz (rapor bunlardan çıkar).
 - Model ve efor ajan dosyalarında yazılıdır: senarist ve seslendirme orta (seslendirme Whisper dökümüne göre çok basamaklı onarım kararı verir), sahne-2d ve sahne-3d en güçlü model (2–3 bin satırlık `bpy` motorunu uyarlar), kurgu-kalite düşük efor (doğrulama çıktısını yorumlar, raporu yazar). Kullanımı kısmak isteyen kullanıcı bunları düşürebilir; düşük modellerle sonuç denenmedi.
 - Sahne ajanı ses bitmeden başlar (timeline tahmini süreleriyle çalışır; `sahne/retime.json` oluşana kadar komutlara `retime=` yazılmaz, yazılırsa motor `UYARI: retime yok` basıp timeline sürelerine döner); ses bitince `retime=sahne/retime.json` ile `shots` kontağını yeniden al ve gerekirse sahne ajanına bir düzeltme turu daha ver.
 - Yeni yazılan ajanlar çoğu zaman oturum yeniden başlayınca görünür. Ajan türü listede yoksa ya da alt ajan aracın hiç yoksa: ilgili `ajanlar/<ad>.md` dosyasını oku ve o rolü genel amaçlı alt ajanla ya da kendin, aynı sırayla yürüt.
 
 ## 5) SES HATTI (ayrıntı ve onarım örnekleri: `referans/ses.md`)
 Motor seçimi:
-- Ticari olmayan iş → **XTTS-v2** (`tts_models/multilingual/multi-dataset/xtts_v2`, dil brife göre). Her karaktere farklı hazır ses ver (`sahne/sesler.json`: karakter → hazır ses adı) ya da izinli referanstan klonla. Lisans (CPML: yalnızca ticari olmayan kullanım) için önce kullanıcının açık onayını al; ancak ondan sonra `COQUI_TOS_AGREED=1`.
-- Ticari iş → XTTS-v2 kullanma. Kullanıcının kendi kayıtları ya da Chatterbox Multilingual (PyPI paketi `chatterbox-tts`; MIT lisansı ve Türkçe desteği bildirilen, bu skill'de kurulmadı ve denenmedi: kurmadan önce lisansı ve dil desteğini model kartından doğrula, ayrı ortama kur, `ses/line_N.wav` üret, `asr_kontrol.py` ile denetle).
-- Ticari olmayan iş ama kullanıcı CPML'i kabul etmiyor → XTTS-v2 yok: kendi kaydı, konuşmasız sürüm ya da ticari yoldaki motor (aynı koşullarla) seçeneklerini sun; seçim gelene kadar ses üretme.
-- Hiçbiri inmiyorsa → engeli bildir ve dur; yalnızca kullanıcı isterse espeak-ng ile taslak ses üret.
+- Varsayılan → **VoxCPM2** (`openbmb/VoxCPM2`; kod ve model Apache-2.0, ticari iş dahil; 30 dil, yalnız Türkçe denendi). Her karakterin sesi metin tarifinden tasarlanır (`sahne/sesler.json`: karakter → `{"tarif": "…"}`, tarif İngilizce); araç tariften bir karakter sesi kaydı üretir (`sahne/sesler/<karakter>.wav`) ve replikleri o kayıtla okutur. Lisans sorusu gerekmez.
+- Kullanıcı XTTS-v2 isterse (ya da dizi XTTS-v2 sesleriyle sürüyorsa) → yalnız ticari olmayan işte ve kullanıcı CPML'i açıkça kabul ettiyse; ancak ondan sonra `COQUI_TOS_AGREED=1`. Komutlar ve hazır ses listesi: `referans/ses.md` §10. Ticari işte ya da onay yoksa XTTS-v2 yok; VoxCPM2 ile sürdür.
+- VoxCPM2 çalışmıyorsa (bellek yetmiyor ya da indirme engelli) → nedeni ve engellenen adresi bildir ve dur; seçenekleri sun (kullanıcının kendi kaydı, konuşmasız sürüm, koşulları sağlıyorsa XTTS-v2). Yalnızca kullanıcı isterse espeak-ng ile taslak ses üret.
 
 Akış (proje kökünden):
 ```bash
-# 0) sahne/sesler.json yaz: {"karakter": "Hazır Ses Adı"} — her konuşana FARKLI ses (58 adın listesi: referans/ses.md §2)
-# 1) Replik başına birkaç deneme üret, en iyisini Whisper seçsin (hız 1.12, 3 deneme; sorunlu replikte 6)
-COQUI_TOS_AGREED=1 $TTS -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 3 > kareler/tts.log 2>&1; grep SEÇİLDİ kareler/tts.log
+# 0) sahne/sesler.json yaz: {"karakter": {"tarif": "An elderly grandmother, warm, calm voice, unhurried pace"}} — her konuşana FARKLI tarif
+#    Karakter seslerini tasarla (kaydı olmayanlar için; dizi devam ediyorsa var olan kayıtlar kullanılır) ve kullanıcıya dinlet:
+$TTS -I araclar/voxcpm_secmeli.py --tasarla sahne/timeline.json > kareler/ses_tasarim.log 2>&1; grep -E "TASARLANDI|SES |ATLANDI|UYARI" kareler/ses_tasarim.log || tail -5 kareler/ses_tasarim.log
+# 1) Replik başına birkaç deneme üret, en iyisini Whisper seçsin (3 deneme; sorunlu replikte 6)
+$TTS -I araclar/voxcpm_secmeli.py sahne/timeline.json ses/ham 3 > kareler/tts.log 2>&1; grep -E "TASARLANDI|SEÇİLDİ|UYARI|SÜRE" kareler/tts.log || tail -5 kareler/tts.log   # eşleşme yoksa hata iletisi son satırlardadır
 # 2) Her repliği büyük modelle altyazı metnine karşı denetle (seçim küçük modelle yapılır; küçük model özel adları yanlış duyar)
 $TTS -I araclar/asr_kontrol.py ses/ham sahne/timeline.json model=medium        # satır başına UYUMLU / FARK, sonda ÖZET
-# 3) FARK çıkanı onar; yalnız o replikleri yeniden üretmek için sona numaraları yaz (burada 2 ve 7, 6 deneme)
-COQUI_TOS_AGREED=1 $TTS -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 6 2,7
+# 3) FARK çıkanı onar; yalnız o replikleri yeniden üretmek için sona numaraları yaz (burada 2 ve 7, 6 deneme); tutmazsa kip=devam ekle
+#    Aynı komut aynı denemeleri verir: yeni denemeler için tohum=1 yaz (sonraki turda 2…) ya da okunuşu/kipi değiştir
+$TTS -I araclar/voxcpm_secmeli.py sahne/timeline.json ses/ham 6 2,7 tohum=1
+$TTS -I araclar/voxcpm_secmeli.py sahne/timeline.json ses/ham 6 2,7 kip=devam
 # 4) Son hâlleri ses/ altına al (karakter efekti varsa ffmpeg ile; örnek: referans/ses.md §6), efekt/kesim sonrası yeniden denetle
 cp ses/ham/line_*.wav ses/ && $TTS -I araclar/asr_kontrol.py ses sahne/timeline.json model=medium
 # 5) Dublaj: yeniden zamanlama + ağız + altyazı + miksaj (ortam sesi −45 dB; −90 = yok; son argüman videonun gerçek çözünürlüğü: altyazı boyu ona oranlanır)
@@ -136,14 +140,17 @@ $TTS araclar/dub.py sahne/timeline.json ses sahne -45 720x1280
 # 6) Senkron ön denetimi (render'dan önce): r ≥ 0,75 ve gecikme 0/±1 kare
 $TTS araclar/ses_agiz_korelasyon.py sahne/mix.wav sahne/retime.json
 ```
+- Süre (GPU'suz 4 çekirdek): 1 sn ses ≈ 5–6,5 sn üretim; 3 karakter sesi + 9 replik, 3 denemeyle ≈ 11 dk + onarım turları. İlk çalıştırmada model iner (≈ 5 GB): önce haber ver.
+- Karakter seslerini kullanıcıya dinlet: `sahne/sesler/<karakter>.wav` dosyalarını gönder, hangi karakterin hangisi olduğunu ve tarifini yaz. İtiraz ederse tarifi düzelt ya da tohumu değiştir (`--tasarla sahne/timeline.json karakterler=<ad> tohum=7`), o karakterin repliklerini yeniden üret. Kullanıcı "hepsini sen yap" dediyse yanıtı beklemeden sürdür; itiraz gelirse yalnız o karakteri yenile (ses değişince `dub.py` ve etkilenen kareler de yenilenir: tam render'dan önce sor).
+
 Bilinen dersler:
-- TTS dostu metin yaz: rakam, kısaltma, yabancı kelime yok. Çok kısa replik uydurma kuyruk hecesi ("ya", "da") üretir; 4–8 kelime en sağlamı.
-- Telaffuz bozuksa altyazıyı değil okunuşu değiştir: `sahne/okunus.json` = `{"<replik no>": "TTS'e giden metin"}` (virgülle bölmek çoğu hatayı çözer). Altyazı her zaman timeline'dan gelir.
-- Onarım sırası (her basamaktan sonra `asr_kontrol.py`): virgüllü okunuş → daha çok deneme → metni biraz uzat/değiştir (altyazı da değişir) → fazlalığı kes (`asr_kontrol.py <dosya.wav> sahne/timeline.json --kelime` kelime damgası ve enerji profili verir, fazla kelime ya da kuyruk sesi bulursa hazır ffmpeg kesim komutunu da basar; kesim noktasını enerji çukurundan seç) → `$TTS araclar/bosluk_kisalt.py giriş.wav çıkış.wav 0.35 -40` ile uzun iç duraklamayı kısalt → gerekirse `atempo` 1,06–1,12. Hiçbiri tutmazsa repliği yeniden yaz; kusurlu repliği sessizce geçme, raporda bildir.
+- TTS dostu metin yaz: rakam, kısaltma, yabancı kelime yok. Çok kısa replik bozulur (baştaki ad düşer, başa ya da sona uydurma hece gelir, kısa kelimede ünlü kayar); 4–8 kelime en sağlamı. Deneme başına isabet düşüktür: seçmeli üretimi ve onarım turunu atlama.
+- Telaffuz bozuksa altyazıyı değil okunuşu değiştir: `sahne/okunus.json` = `{"<replik no>": "TTS'e giden metin"}` (virgülle bölmek çoğu hatayı çözer). Altyazı her zaman timeline'dan gelir. VoxCPM2'de okunuşun başındaki `(…)` okunmaz, üslup yönergesi sayılır (`"(shouting, panicked)Dur!"`; etkisi kulakla doğrulanmadı, kullandıysan raporda bildir).
+- Onarım sırası (her basamaktan sonra `asr_kontrol.py`): virgüllü okunuş → yeni tohumla daha çok deneme (`6 <satırlar> tohum=1`) → `kip=devam` → başka tohum (`tohum=2`) → metni biraz uzat/değiştir (altyazı da değişir) → fazlalığı kes (`asr_kontrol.py <dosya.wav> sahne/timeline.json --kelime` kelime damgası ve enerji profili verir, fazla kelime ya da kuyruk sesi bulursa hazır ffmpeg kesim komutunu da basar; kesim noktasını enerji çukurundan seç) → `$TTS araclar/bosluk_kisalt.py giriş.wav çıkış.wav 0.35 -40` ile uzun iç duraklamayı kısalt → gerekirse `atempo` 1,06–1,12. Hiçbiri tutmazsa repliği yeniden yaz; kusurlu repliği sessizce geçme, raporda bildir.
 - Whisper da yanılır: onarıma `model=medium` dökümüyle karar ver; medium'da da FARK kalanı raporda "kulakla denetlenmeli" diye yaz.
 - Düzey: `dub.py` her repliği kırpar ve düzeyler (≈ −20 dBFS RMS, tepe −1,5 dB); elle düzeyleme gerekmez. Efekt (robot, telefon…) yalnızca yönetmen notlarında yazıyorsa; yankı anlaşılırlığı düşürür.
-- Hazır seslerde yaşlı/çocuk tınısı bekleme; karakter–ses eşleşmesini kullanıcıya bildir, itiraz ederse o sesi değiştir. Hazır sesler herkese açıktır; örnek dizide geçen bir sesi kullanmak serbesttir.
-- Referans kaydıyla klonlama: `girdi/ses/referans_<karakter>.wav` olsa bile önce sor: "Bu kayıttaki ses kimin; sahibi klonlanmasına açıkça izin verdi mi?" Açık evet yoksa hazır ses kullan. Evet ise yolu `sesler.json`'a yaz ve komutun başına `KLON_IZNI=1` ekle (araç onsuz çalışmaz); yanıtı CLAUDE.md'ye (`klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`), seslendirme görev metnine ve rapora yaz. Ünlü ya da gerçek kişi taklidi yok.
+- Karakter sesi kaydı (`sahne/sesler/<karakter>.wav`) o karakterin kimliğidir: silme, bölüm arşivine kopyala; kayıt varken `sesler.json`'daki tarifi değiştirmek sesi değiştirmez (araç UYARI basar). Tınıyı sen duyamazsın; değerlendirmeyi kullanıcıya bırak. Örnek dizinin tariflerini kopyalama, karaktere göre yaz.
+- Referans kaydıyla klonlama: `girdi/ses/referans_<karakter>.wav` olsa bile önce sor: "Bu kayıttaki ses kimin; sahibi klonlanmasına açıkça izin verdi mi?" Açık evet yoksa tarifle ses tasarla. Evet ise yolu `sesler.json`'a yaz ve komutun başına `KLON_IZNI=1` ekle (araç onsuz çalışmaz); yanıtı CLAUDE.md'ye (`klon: <karakter> — ses sahibi izin verdi (<kimin sesi>)`), seslendirme görev metnine ve rapora yaz. Ünlü ya da gerçek kişi taklidi yok.
 - Süre sesten gelir ve tahmini çoğunlukla %10–15 aşar: senaryoyu hedeften kısa yaz; aşarsa tempo, iç boşluk ve son çekim süresiyle kısalt, `dub.py`'yi yeniden çalıştır.
 
 ## 6) 2D HATTI — Blender Grease Pencil (ayrıntı: `referans/grease_pencil.md`)
@@ -198,14 +205,16 @@ Bilinen dersler:
 - Gerekmedikçe web araması yapma.
 
 ## 10) TESLİM
-- `cikti/<ad>.mp4` + `cikti/<ad>.ass` + `cikti/rapor_<ad>.md` (süre, çözünürlük, görüntü motoru, ses motoru ve LİSANS NOTU, doğrulama sonuçları, bilinen kusurlar). XTTS-v2 sesi içeren video yalnızca ticari olmayan kullanım içindir; bunu raporda ve teslim mesajında açıkça yaz. CPML, çıktıyı alan kişiye lisansın da iletilmesini ister: rapora ve teslim mesajına şu satırı koy, kullanıcıya videoyu paylaşırken açıklamaya eklemesini söyle:
+- `cikti/<ad>.mp4` + `cikti/<ad>.ass` + `cikti/rapor_<ad>.md` (süre, çözünürlük, görüntü motoru, ses motoru ve LİSANS NOTU, doğrulama sonuçları, bilinen kusurlar). VoxCPM2 sesi içeren videonun raporuna ve teslim mesajına şu satırı koy, kullanıcıya videoyu paylaşırken açıklamaya eklemesini öner (model kartı yapay zekâ ürünü sesin etiketlenmesini ister):
+  `Ses: VoxCPM2 (OpenBMB) · Apache-2.0 · yapay zekâ ile üretilmiş ses`
+  XTTS-v2 sesi içeren video yalnızca ticari olmayan kullanım içindir; bunu raporda ve teslim mesajında açıkça yaz. CPML, çıktıyı alan kişiye lisansın da iletilmesini ister: bu durumda yukarıdaki satırın yerine şunu koy ve kullanıcıya açıklamaya eklemesini söyle:
   `Ses: Coqui XTTS-v2 · Coqui Public Model License 1.0.0 (yalnızca ticari olmayan kullanım) · https://tts-hub.github.io/cpml/LICENSE.txt`
-- Biten bölümü arşivle (replik sesleri ve miks dahil: TTS aynı sesi ikinci kez üretmez):
-  `mkdir -p bolumler/bNN/ses; for f in sahne/{timeline.json,retime.json,subs.ass,okunus.json,sesler.json,yonetmen_notlari.md,mix.wav} sahne/sahne*.py; do [ -f "$f" ] && cp -p "$f" bolumler/bNN/; done; if ls ses/line_*.wav >/dev/null 2>&1; then cp -p ses/line_*.wav bolumler/bNN/ses/; fi`
+- Biten bölümü arşivle (replik sesleri, miks ve karakter sesi kayıtları dahil):
+  `mkdir -p bolumler/bNN/ses; for f in sahne/{timeline.json,retime.json,subs.ass,okunus.json,sesler.json,yonetmen_notlari.md,mix.wav} sahne/sahne*.py; do [ -f "$f" ] && cp -p "$f" bolumler/bNN/; done; if ls ses/line_*.wav >/dev/null 2>&1; then cp -p ses/line_*.wav bolumler/bNN/ses/; fi; if ls sahne/sesler/*.wav >/dev/null 2>&1; then mkdir -p bolumler/bNN/sesler && cp -p sahne/sesler/*.wav sahne/sesler/*.json bolumler/bNN/sesler/; fi`
 - `CLAUDE.md`'deki `## Video stüdyosu` bölümünü son hâline getir (kullanıcının öteki içeriğini silme): 1. bölümdeki listenin tamamı + bölüm listesi; hiçbir maddeyi düşürme (yeni bölümün alt ajanları kuralları oradan okur). Sonraki oturum oradan devam etsin.
 
 ## YENİ BÖLÜM (dizi devam ediyorsa)
-Aynı motor, aynı karakterler, aynı sesler. Değişen: `timeline.json`, yönetmen notları, `okunus.json` (boşalt), çekim başına poz ve jestler, gerekiyorsa yeni nesne ya da ışık durumu. Önceki bölümlerin konularını ve şakalarını tekrarlama. Önceki bölüm arşivlendiyse başlamadan önce `sahne/retime.json`, `sahne/subs.ass`, `sahne/mix.wav`, `ses/line_*.wav` ve `ses/ham/` içeriğini sil (arşivde durur; eski retime test karelerini yanıltır). Sıra aynı: senarist → (seslendirme ‖ sahne) → kontak → tam render → kurgu-kalite.
+Aynı motor, aynı karakterler, aynı sesler (aynı ses motoru; `sahne/sesler.json` ve `sahne/sesler/` kayıtlarına dokunma — kayıt silinirse aynı tarif başka bir ses üretebilir, arşivden geri kopyala). Dizi XTTS-v2 hazır sesleriyle başladıysa (`sesler.json` değerleri ses adı): ya XTTS-v2 ile sürdür (koşulları §5'te) ya da VoxCPM2'ye geç — geçişte karakterlerin sesi değişir; kullanıcıya sor, geçilecekse `sesler.json`'ı tarif biçiminde yeniden yaz ve yeni sesleri dinlet. Değişen: `timeline.json`, yönetmen notları, `okunus.json` (boşalt), çekim başına poz ve jestler, gerekiyorsa yeni nesne ya da ışık durumu. Önceki bölümlerin konularını ve şakalarını tekrarlama. Önceki bölüm arşivlendiyse başlamadan önce `sahne/retime.json`, `sahne/subs.ass`, `sahne/mix.wav`, `ses/line_*.wav` ve `ses/ham/` içeriğini sil (`sahne/sesler/` KALIR; ötekiler arşivde durur; eski retime test karelerini yanıltır). Sıra aynı: senarist → (seslendirme ‖ sahne) → kontak → tam render → kurgu-kalite.
 
 ## BRİF (doldur; boş bırakılırsa sorulur)
 ```
@@ -216,7 +225,7 @@ Süre ve format:
 Dil ve altyazı:
 Karakterler / mekân / objeler (yüklüyorum / sen üret):
 Ses (TTS / kendi kaydım / sessiz):
+Karakter sesleri (isteğe bağlı; ör. "anne: sakin, orta yaşlı kadın"):
 Ses referansı (varsa: kimin sesi, sahibi izin verdi mi):
-Ticari kullanım (evet/hayır):
-XTTS-v2 CPML lisansı (ticari değilse; kabul ediyorum / etmiyorum):
+Ses motoru (boş = VoxCPM2 · XTTS-v2 istersen: ticari kullanım hayır + CPML lisansını kabul ediyorum):
 ```

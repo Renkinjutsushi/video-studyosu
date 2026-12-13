@@ -1,7 +1,7 @@
 # bosluk_kisalt.py <giriş.wav> <çıkış.wav> [en_uzun_boşluk=0.35] [eşik_db=-40]
 # Replik içindeki uzun sessizlikleri kısaltır: eşiğin altındaki İÇ boşluklar en çok <en_uzun_boşluk> saniyeye iner
 # (boşluğun iki ucundan yarımşar pay kalır; baştaki ve sondaki sessizliğe dokunmaz — onu dub.py kırpar).
-# Kesimler sessizlik içinde yapıldığı için ayrıca sönme uygulanmaz. Yalnız 16 bit PCM WAV okur (XTTS çıktısı öyledir).
+# Kesimler sessizlik içinde yapıldığı için ayrıca sönme uygulanmaz. Yalnız 16 bit PCM WAV okur (VoxCPM2 ve XTTS çıktısı öyledir).
 # Giriş ve çıkış aynı dosya olamaz (ham kayıt korunur). Gerekenler: numpy.
 # Çıkış kodu: 0 = yazıldı (son satır "<giriş>: eski → yeni sn") · 1 = kullanım/okuma hatası.
 # Örnek:  <tts-env>/bin/python araclar/bosluk_kisalt.py ses/ham/line_2.wav ses/line_2.wav 0.35 -40

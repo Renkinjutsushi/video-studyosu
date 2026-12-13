@@ -22,9 +22,9 @@ Orta ölçekli salon, duvar sıcak bej, koyu ahşap zemin, hafif halı. Nesneler
 Can orta masanın önünde halıya oturmuş, defter üstünde. Pırıl masada sağda, ön yüz kameraya.
 
 ## Karakterler (öncekiyle aynı)
-- **Can**: genç torun, turuncu kapüşonlu sweatshirt, kıvırcık koyu saç, kot, beyaz ayakkabı. Ses: Andrew Chipper, hızlı, telaşlı. Kaşlar sık oynar. Elinde kalem.
-- **Nadide**: babaanne, gri topuz, yuvarlak gözlük, mavi puantiyeli elbise, mor hırka. Ses: Gitta Nikolina, sıcak, yavaş, altında çelik gibi sakin. Tek kaş yukarı = şüphe. Gözlük camı ışığı yansıtır.
-- **Pırıl**: gri-mavi silindir hoparlör, önde siyah ekran yüz, üstte camgöbeği halka. Ses: Daisy Studious + robot efekti (replik 2, 5, 7, 9), ölçülü, ciddi, neşeli iş bilir; aşırı gayretli. Bu bölümde ekran yüzü ışık moduna göre ifade değiştirir.
+- **Can**: genç torun, turuncu kapüşonlu sweatshirt, kıvırcık koyu saç, kot, beyaz ayakkabı. Ses: çocuk sesi, hızlı, telaşlı. Kaşlar sık oynar. Elinde kalem.
+- **Nadide**: babaanne, gri topuz, yuvarlak gözlük, mavi puantiyeli elbise, mor hırka. Ses: yaşlı kadın sesi, sıcak, yavaş, altında çelik gibi sakin. Tek kaş yukarı = şüphe. Gözlük camı ışığı yansıtır.
+- **Pırıl**: gri-mavi silindir hoparlör, önde siyah ekran yüz, üstte camgöbeği halka. Ses: genç kadın sesi + robot efekti (replik 2, 5, 7, 9), ölçülü, ciddi, neşeli iş bilir; aşırı gayretli. Bu bölümde ekran yüzü ışık moduna göre ifade değiştirir.
 
 ## Çekim çekim (ışık durumu + jest + bakış + nesne)
 1. **WIDE (0.0-3.0), Nadide.** IŞIK: normal; tavan lambası açık 4000 K, pencere mavi dolgu; oda düz, parlak, "fazla aydınlık". Nadide koltukta örgü örerken gözünü kısar, elini alnına siper eder (çok parlak); Can yerde defterle, kalem ağızda. Pırıl masada nötr, halka camgöbeği. Nadide sakin ama yorgun, Pırıl'a döner. Bakış: Pırıl. Replik sonunda tavan lambası söner (0.2 sn) ve oda yalnız pencere mavisiyle kalır, Pırıl halkası parlar (loş başlangıcı olmadan çekim biter).

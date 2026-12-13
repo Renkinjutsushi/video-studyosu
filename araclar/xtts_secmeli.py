@@ -26,7 +26,7 @@
 #             1 = hata, ileti stderr'de (COQUI_TOS_AGREED ya da KLON_IZNI eksik, sesler.json eksik/yanlış, kullanım hatası).
 # Örnek:  COQUI_TOS_AGREED=1 <tts-env>/bin/python -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 3
 #         COQUI_TOS_AGREED=1 <tts-env>/bin/python -I araclar/xtts_secmeli.py sahne/timeline.json ses/ham 1.12 6 2,7
-# Gerekenler: coqui-tts, torch, faster-whisper, numpy, ffmpeg/ffprobe. Model ilk çalıştırmada iner (≈ 2 GB).
+# Gerekenler: coqui-tts, torch, faster-whisper, numpy, ffmpeg/ffprobe. Model ilk çalıştırmada iner (≈ 1,9 GB).
 import os, sys, json, re, difflib, subprocess
 import numpy as np
 
@@ -87,6 +87,9 @@ okunus = json.load(open(okp, encoding="utf-8")) if os.path.exists(okp) else {}
 
 def ses_arg(k, v):
     """sesler.json değeri → tts_to_file argümanı: hazır ses adı ya da (KLON_IZNI=1 ile) referans kaydı."""
+    if isinstance(v, dict):
+        sys.exit('sesler.json: "%s" VoxCPM2 biçiminde yazılmış ({"tarif": ...}). XTTS-v2 hazır ses adı ister '
+                 '(ör. "%s": "Ana Florence"); VoxCPM2 ile üretmek için araclar/voxcpm_secmeli.py kullan.\n%s' % (k, k, IPUCU))
     v = str(v).strip()
     if v.lower().endswith(".wav"):
         if os.environ.get("KLON_IZNI") != "1":
@@ -159,7 +162,7 @@ def norm(s):
 def hear(path):
     a = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
                                      capture_output=True).stdout, np.float32)
-    segs, _ = asr.transcribe(a, language=lang, beam_size=3)
+    segs, _ = asr.transcribe(a, language=lang.split("-")[0], beam_size=3)   # Whisper "zh" ister, XTTS "zh-cn"
     return " ".join(s.text.strip() for s in segs)
 
 

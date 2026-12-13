@@ -24,9 +24,9 @@ else APT="<paket yöneticin> install   # Debian/Ubuntu paket adları:"; fi
 var uv && UV=1 || UV=0
 venvk() { if [ "$UV" = 1 ]; then echo "uv venv -p $1 $2"; else echo "python$1 -m venv $2"; fi; }
 pipk()  { if [ "$UV" = 1 ]; then echo "uv pip install -p $1"; else echo "$1/bin/python -m pip install"; fi; }
-TTS_PAKET='"coqui-tts[codec]==0.28.0" "torch==2.15.0" "torchaudio==2.11.1" "six==1.17.0" "transformers==4.57.6" "faster-whisper==1.2.1"'
+TTS_PAKET='"voxcpm==2.0.3" "coqui-tts[codec]==0.28.0" "torch==2.15.0" "torchaudio==2.11.1" "six==1.17.0" "transformers==4.57.6" "faster-whisper==1.2.1"'
 BPY_PAKET='"bpy==5.0.1" "numpy==1.26.4"'
-EKS_TTS=0; EKS_BPY=0; EKS_XTTS=0; EKS_WS=0; EKS_WM=0
+EKS_TTS=0; EKS_BPY=0; EKS_VOX=0; EKS_WS=0; EKS_WM=0
 
 # ---------------------------------------------------------------- araçlar
 baslik "Araçlar"
@@ -78,23 +78,27 @@ yaz("OK" if v[:2] == (3, 12) else "WARN", "python %d.%d.%d" % v[:3], "" if v[:2]
 def surum(d):
     try: return md.version(d)
     except Exception: return "?"
-def dene(ad, mod, dist, kur, kosul=None):
+def dene(ad, mod, dist, kur, kosul=None, xtts=False):   # xtts=True: yalnız isteğe bağlı XTTS-v2 için gerekli → eksikse UYARI
     try:
         importlib.import_module(mod)
     except Exception as e:
+        if xtts and mod != "transformers": return yaz("WARN", ad, "yok (%s) — XTTS-v2 için gerekir; yalnız VoxCPM2 kullanılacaksa yok say. kur: %s" % (type(e).__name__, kur), "")
         return yaz("NO", ad, "%s: %s" % (type(e).__name__, e), kur)
     s = surum(dist); hata = kosul(s) if kosul else None
+    if hata and xtts: return yaz("WARN", ad + " " + s, "— " + hata, "")
     yaz("NO" if hata else "OK", ad + " " + s, hata or "", kur)
 def tr_kosul(s):
     try: p = tuple(int(x) for x in s.split(".")[:2])
     except Exception: return None
-    if p >= (5, 0): return "5.x ile XTTS \"'NoneType' object has no attribute 'get_seq_length'\" hatası verir"
+    if p >= (5, 0): return "5.x ile XTTS-v2 \"'NoneType' object has no attribute 'get_seq_length'\" hatası verir (VoxCPM2 5.x ile çalışır); XTTS-v2 kullanılacaksa \"transformers>=4.57,<5\" kur"
     if p < (4, 57): return "coqui-tts 0.28 transformers>=4.57 ister"
 dene("torch", "torch", "torch", '"torch==2.15.0" "torchaudio==2.11.1"')
 dene("torchaudio", "torchaudio", "torchaudio", '"torchaudio==2.11.1"')
-dene("six", "six", "six", '"six==1.17.0"')
-dene("transformers", "transformers", "transformers", '"transformers>=4.57,<5"', tr_kosul)
-dene("coqui-tts (import TTS.api)", "TTS.api", "coqui-tts", '"coqui-tts[codec]==0.28.0"')
+dene("six", "six", "six", '"six==1.17.0"', xtts=True)
+dene("transformers", "transformers", "transformers", '"transformers>=4.57,<5"', tr_kosul, xtts=True)
+dene("voxcpm (VoxCPM2 motoru)", "voxcpm", "voxcpm", '"voxcpm==2.0.3"')
+dene("soundfile", "soundfile", "soundfile", "soundfile")
+dene("coqui-tts (import TTS.api; XTTS-v2 motoru)", "TTS.api", "coqui-tts", '"coqui-tts[codec]==0.28.0"', xtts=True)
 dene("faster-whisper", "faster_whisper", "faster-whisper", '"faster-whisper==1.2.1"')
 dene("numpy", "numpy", "numpy", "numpy")
 try:
@@ -122,7 +126,7 @@ else
     esac
   done <<<"$OUT"
 fi
-bilgi "XTTS-v2 lisansı CPML (yalnız ticari olmayan kullanım): COQUI_TOS_AGREED=1 yalnız kullanıcı açıkça kabul ettikten sonra"
+bilgi "ses motorları: VoxCPM2 (varsayılan; Apache-2.0, ticari kullanım serbest) · XTTS-v2 (yalnız kullanıcı isterse; CPML = yalnız ticari olmayan kullanım, COQUI_TOS_AGREED=1 yalnız kullanıcı açıkça kabul ettikten sonra)"
 
 # ---------------------------------------------------------------- Blender ortamı
 baslik "Blender ortamı ($BPY)"
@@ -231,13 +235,20 @@ fi
 baslik "Modeller (Hugging Face önbelleği: $HUB)"
 boyut() { stat -Lc %s "$1" 2>/dev/null || echo 0; }
 gb() { awk -v b="$1" 'BEGIN{printf "%.2f GB", b / 1e9}'; }
+VD="$(ls -d "$HUB"/models--openbmb--VoxCPM2/snapshots/*/ 2>/dev/null | head -1)"
+VB=0; [ -n "$VD" ] && VB="$(boyut "${VD}model.safetensors")"
+if [ "$VB" -gt 4000000000 ] && [ "$(boyut "${VD}audiovae.pth")" -gt 300000000 ] && [ -s "${VD}config.json" ]; then
+  tamam "VoxCPM2 (openbmb/VoxCPM2): model.safetensors $(gb "$VB") + audiovae, config"
+else
+  EKS_VOX=1
+  eksik "VoxCPM2 önbellekte yok ya da yarım (openbmb/VoxCPM2)" "not: ilk seslendirme komutu (araclar/voxcpm_secmeli.py) kendiliğinden indirir (huggingface.co, ≈5,0 GB); indirmeden önce kullanıcıya haber ver"
+fi
 XD="$(ls -d "$HUB"/models--tts-hub--XTTS-v2/snapshots/*/ 2>/dev/null | head -1)"
 XB=0; [ -n "$XD" ] && XB="$(boyut "${XD}model.pth")"
 if [ "$XB" -gt 1000000000 ] && [ -s "${XD}config.json" ] && [ -s "${XD}vocab.json" ] && [ -s "${XD}speakers_xtts.pth" ]; then
   tamam "XTTS-v2 (tts-hub/XTTS-v2): model.pth $(gb "$XB") + config, vocab, hazır sesler"
 else
-  EKS_XTTS=1
-  eksik "XTTS-v2 önbellekte yok ya da yarım (tts-hub/XTTS-v2)" "not: ilk seslendirme komutu kendiliğinden indirir (huggingface.co, ≈1,9 GB); indirmeden önce kullanıcıya haber ver" "not: indirme COQUI_TOS_AGREED=1 ister → önce CPML onayı"
+  bilgi "XTTS-v2 önbellekte yok (isteğe bağlı motor: yalnız kullanıcı XTTS-v2 isterse ve CPML'i kabul ederse araclar/xtts_secmeli.py indirir, ≈1,9 GB)"
 fi
 whisper() {  # $1 ad  $2 asgari bayt  $3 boyut metni  $4 kullanan
   local f b; f="$(ls "$HUB"/models--Systran--faster-whisper-"$1"/snapshots/*/model.bin 2>/dev/null | head -1)"
@@ -246,7 +257,7 @@ whisper() {  # $1 ad  $2 asgari bayt  $3 boyut metni  $4 kullanan
   eksik "Whisper $1 önbellekte yok (Systran/faster-whisper-$1)" "not: $4 ilk çalıştırmada kendiliğinden indirir (huggingface.co, $3); önce kullanıcıya haber ver"
   return 1
 }
-whisper small 400000000 "≈0,5 GB" "araclar/xtts_secmeli.py" || EKS_WS=1
+whisper small 400000000 "≈0,5 GB" "araclar/voxcpm_secmeli.py" || EKS_WS=1
 whisper medium 1000000000 "≈1,5 GB" "araclar/asr_kontrol.py (model=medium)" || EKS_WM=1
 
 # ---------------------------------------------------------------- donanım
@@ -264,11 +275,13 @@ if [ "$NC" != "?" ] && [ "$NC" -lt 4 ]; then uyari "CPU çekirdeği: $NC — sü
 else bilgi "CPU çekirdeği: $NC (süre tahminleri 4 çekirdeğe göre)"; fi
 if [ -r /proc/meminfo ]; then
   MT="$(awk '/^MemTotal/{printf "%.1f", $2 / 1048576}' /proc/meminfo)"; MA="$(awk '/^MemAvailable/{printf "%.1f", $2 / 1048576}' /proc/meminfo)"
-  if awk -v m="$MT" 'BEGIN{exit !(m < 7.5)}'; then uyari "RAM: toplam $MT GiB, kullanılabilir $MA GiB — 8 GB altı denenmedi (ölçümler 16 GB'lık makinede)"
+  if awk -v m="$MT" 'BEGIN{exit !(m < 7.5)}'; then uyari "RAM: toplam $MT GiB, kullanılabilir $MA GiB — 8 GB altı denenmedi (ölçümler 16 GB'lık makinede); VoxCPM2 bu bellekle çalışmayabilir"
+  elif awk -v m="$MT" 'BEGIN{exit !(m < 14)}'; then uyari "RAM: toplam $MT GiB, kullanılabilir $MA GiB — VoxCPM2 belleği tepe ≈ 9–12 GB ölçüldü (16 GB'lık makinede); yetmezse kullanıcının kendi kaydı ya da (yalnız ticari olmayan iş + CPML onayıyla) XTTS-v2"
+  elif awk -v m="$MA" 'BEGIN{exit !(m < 12)}'; then uyari "RAM: toplam $MT GiB, kullanılabilir $MA GiB — VoxCPM2 belleği tepe ≈ 9–12 GB ölçüldü; ses üretiminden önce belleği boşalt (başka üretim ya da render çalışmasın)"
   else bilgi "RAM: toplam $MT GiB, kullanılabilir $MA GiB"; fi
 fi
 mevcut() { local p="$1"; while [ ! -e "$p" ] && [ "$p" != "/" ] && [ "$p" != "." ]; do p="$(dirname "$p")"; done; echo "$p"; }
-GEREK="$(awk -v a="$EKS_TTS" -v b="$EKS_BPY" -v c="$EKS_XTTS" -v d="$EKS_WS" -v e="$EKS_WM" 'BEGIN{printf "%.1f", a * 6.2 + b * 0.9 + c * 1.9 + d * 0.5 + e * 1.5 + 2}')"
+GEREK="$(awk -v a="$EKS_TTS" -v b="$EKS_BPY" -v c="$EKS_VOX" -v d="$EKS_WS" -v e="$EKS_WM" 'BEGIN{printf "%.1f", a * 6.9 + b * 0.9 + c * 5.0 + d * 0.5 + e * 1.5 + 2}')"
 ENAZ=""
 for yer in "." "$(dirname "$TTS")" "$HUB"; do
   y="$(mevcut "$yer")"
@@ -289,7 +302,7 @@ if var nvidia-smi && nvidia-smi -L >/dev/null 2>&1; then
 elif ls /dev/dri/renderD* >/dev/null 2>&1; then
   bilgi "GPU: /dev/dri aygıtı var — hat CPU ayarlarıyla doğrulandı; GPU yolu doğrulanmadı"
 else
-  bilgi "GPU: yok — şart değil (XTTS CPU, Cycles CPU + OIDN, Workbench yazılım GL)"
+  bilgi "GPU: yok — şart değil (ses motorları CPU, Cycles CPU + OIDN, Workbench yazılım GL)"
 fi
 
 # ---------------------------------------------------------------- özet

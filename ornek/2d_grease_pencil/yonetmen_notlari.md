@@ -10,9 +10,9 @@ Pırıl repliklerinde şapkalı harf sorunu yok; okunuş düzeltmeleri okunus.js
 Kalın-ince değişen mürekkep çizgisi, düz renk dolgu, hafif kâğıt dokusu. Jest silüetle okunur: kol-gövde arası boşluk, büyük tekil jestler. Kamera çekimde sabit. Pırıl'ın halkası camgöbeği; ekran yüzü ifadeyi taşır.
 
 ## Karakterler
-- **Can**: genç torun, turuncu kapüşonlu sweatshirt, kıvırcık koyu saç, kot, beyaz ayakkabı. Ses: Andrew Chipper, hızlı, telaşlı. Kaşlar sık oynar. Elinde kalem.
-- **Nadide**: babaanne, gri topuz, yuvarlak gözlük, mavi puantiyeli elbise, mor hırka. Ses: Gitta Nikolina, sıcak, yavaş, altında çelik gibi sakin. Tek kaş yukarı = şüphe.
-- **Pırıl**: gri-mavi silindir hoparlör, önde siyah ekran yüz, üstte camgöbeği halka. Ses: Daisy Studious + robot efekti (replik 3, 5, 9), ölçülü, ciddi, neşeli iş bilir. Masa üstünde.
+- **Can**: genç torun, turuncu kapüşonlu sweatshirt, kıvırcık koyu saç, kot, beyaz ayakkabı. Ses: çocuk sesi, hızlı, telaşlı. Kaşlar sık oynar. Elinde kalem.
+- **Nadide**: babaanne, gri topuz, yuvarlak gözlük, mavi puantiyeli elbise, mor hırka. Ses: yaşlı kadın sesi, sıcak, yavaş, altında çelik gibi sakin. Tek kaş yukarı = şüphe.
+- **Pırıl**: gri-mavi silindir hoparlör, önde siyah ekran yüz, üstte camgöbeği halka. Ses: genç kadın sesi + robot efekti (replik 3, 5, 9), ölçülü, ciddi, neşeli iş bilir. Masa üstünde.
 
 ## Mekân ve nesneler
 Tek mekân: salon masası (mutfak masası değil). Masada yalnızca: **kâğıt** (A4, dikey, Can'ın önünde) ve **kalem** (Can'ın elinde, sonra masada). Pırıl masanın sağ köşesinde. Nadide masanın karşısında/yanında ayakta ya da oturur. Arka plan sade, düz ton.

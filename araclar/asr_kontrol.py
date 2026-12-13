@@ -11,7 +11,7 @@
 #   --kelime        kelime zaman damgaları + 50 ms enerji profili + uzun iç boşluklar. Fazla kelime ya da kuyruk sesi
 #                   bulursa hazır ffmpeg kesim komutunu da basar ("öneri (...)" / "UYARI kuyruk sesi"); bulmazsa komut çıkmaz.
 #
-# Çıktı: replik başına süre, "kelime" benzerliği (kelime dizisi; xtts_secmeli.py'nin seçim ölçütü) ve "harf"
+# Çıktı: replik başına süre, "kelime" benzerliği (kelime dizisi; voxcpm_secmeli.py ve xtts_secmeli.py'nin seçim ölçütü) ve "harf"
 # benzerliği (boşluklar atılmış). Rakam↔yazı farkı tolere edilir (Türkçe: "2" ≈ "iki", "12" ≈ "on iki").
 # kelime 1.00 = UYUMLU · harf 1.00 = yalnız kelime bölme farkı ("Diskomodu" / "Disko modu") · gerisi FARK (eksik/fazla listelenir).
 # FARK çıkan repliği kulakla ya da daha büyük modelle doğrula: Whisper özel adları yanlış duyabilir.
